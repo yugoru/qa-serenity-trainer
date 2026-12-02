@@ -25,7 +25,6 @@ from backend.app.core.settings import (
     resolve_llm_connection,
 )
 
-
 USAGE_IN_STREAM = {"openai", "deepseek", "openrouter", "ollama"}
 
 
