@@ -105,250 +105,315 @@
   "questions": [
    {
     "id": "Q01",
-    "ru": "Какая минимальная сумма заказа в Serenity?",
-    "en": "What is the minimum order amount in Serenity?",
-    "kw": [
-     [
-      "30747f060e1f74bb08a2840c"
-     ]
-    ]
-   },
-   {
-    "id": "Q02",
-    "ru": "Сколько стоит стандартная доставка, если сумма заказа меньше 3000 рублей?",
-    "en": "How much does standard delivery cost if the order total is below 3000 rubles?",
-    "kw": [
-     [
-      "caa9981cf4ccc56f5f8c66b4"
-     ]
-    ]
-   },
-   {
-    "id": "Q03",
-    "ru": "Сколько стоит ускоренная доставка и за какой срок она выполняется?",
-    "en": "How much does express delivery cost and how long does it take?",
+    "ru": "Гость оформляет заказ на 3500 рублей с ускоренной доставкой. Сколько он заплатит за доставку и сколько баллов лояльности получит?",
+    "en": "A guest places a 3500-ruble order with express delivery. How much will they pay for delivery and how many loyalty points will they get?",
     "kw": [
      [
       "7a387e73a49718e04a14b3f1"
      ],
      [
-      "0b9d851b9dedc601013c499c",
-      "309a1858ef276ec8a68e60fc",
-      "45213a289a2bf6026e62dc44",
-      "4b67aa254f51d398a732ed76",
-      "4fd9a250872c0b07c9fdc4bf",
-      "b7e765d9c2d938dcb5314117",
-      "be360e28bfe09e29b1c45156",
-      "e4f3f9e60fe5e462504c3d2b",
-      "f78cccbdd71850d82a04bd4c"
+      "02d31b207468d85d858f8da1",
+      "1424eb9c201c1d5e7583c844",
+      "1457a9455c433d546b8b5562",
+      "216c40126e3797b7588beee7",
+      "2ef22c38b8fcea4f93b2c275",
+      "3231c99eb4a7373ac10d92ca",
+      "3f2e9c5c13cab4cee50afaad",
+      "6a85a86fe5dee10195b05eab",
+      "75a4c7436f973f3a54938242",
+      "76758f9ee637ee388e78ca0d",
+      "91bef37ed2554435f0846bb8",
+      "9dc8d958f48406461cee491e",
+      "a97d427022bba217f69afffa",
+      "aeaf204df9053a5da946df38",
+      "c6a2461e50d171f7ae245311",
+      "cfd3de872d31a1a63fbe7924",
+      "dd6e30673dc793d687fa385a",
+      "f077b1ee60f7560767fb9f70",
+      "f8e8d85dcfed2da2b4da3338"
+     ]
+    ]
+   },
+   {
+    "id": "Q02",
+    "ru": "Сколько баллов максимум можно списать при заказе товаров на 2000 рублей со стандартной платной доставкой?",
+    "en": "What is the maximum number of points that can be spent on a 2000-ruble order of goods with paid standard delivery?",
+    "kw": [
+     [
+      "f222c504a4d477017717bd1c"
+     ]
+    ]
+   },
+   {
+    "id": "Q03",
+    "ru": "Какой лимит избранного действует для покупателей с подпиской Serenity Plus?",
+    "en": "What favourites limit applies to customers with a Serenity Plus subscription?",
+    "kw": [
+     [
+      "92a93f28c3372380e4e54663"
      ]
     ]
    },
    {
     "id": "Q04",
-    "ru": "Какой номер телефона горячей линии Serenity?",
-    "en": "What is the phone number of the Serenity hotline?",
+    "ru": "За сколько рабочих дней возвращаются деньги при отмене заказа, оплаченного через СБП, и за сколько - оплаченного картой?",
+    "en": "In how many business days is the money returned when an order paid via SBP is cancelled, and when it was paid by card?",
     "kw": [
      [
-      "aa48ec530a13e2a0235b79ae"
+      "32aaae8649f757347282863b",
+      "3b23749dd32558f11d7c57da",
+      "da471132958291161a1666c4",
+      "f8c20ee299652c5487d46c6d"
+     ],
+     [
+      "57853f6dc79b039c9c268fd3",
+      "ac049798a400743b0b4dc609",
+      "daeb36a423e9320e66b08a59",
+      "f074bc8ab3e1198bc6771a53"
      ]
     ]
    },
    {
     "id": "Q05",
-    "ru": "После скольких неудачных попыток входа блокируется учётная запись и на какое время?",
-    "en": "After how many failed login attempts is an account locked, and for how long?",
+    "ru": "Сколько дней у покупателя на возврат товара надлежащего качества?",
+    "en": "How many days does a customer have to return goods of proper quality?",
     "kw": [
      [
-      "57853f6dc79b039c9c268fd3",
-      "ac049798a400743b0b4dc609",
-      "daeb36a423e9320e66b08a59",
-      "f074bc8ab3e1198bc6771a53"
+      "2aa065ead9b1951d8fe9ab59"
      ],
      [
-      "df3fac43ec2285a454b5706f"
+      "ce39053586e09a297b07f993"
      ]
     ]
    },
    {
     "id": "Q06",
-    "ru": "Какой тайм-аут ответа у платёжного шлюза?",
-    "en": "What is the payment gateway response timeout?",
+    "ru": "Применяется ли промокод к товарам со скидкой?",
+    "en": "Does a promo code apply to discounted items?",
     "kw": [
      [
-      "2aa065ead9b1951d8fe9ab59"
+      "19c946730efcb022b33649f8"
+     ],
+     [
+      "a2c5575969e76bda90874954",
+      "a72bd109a3bf5d8049f92dad"
      ]
     ]
    },
    {
     "id": "Q07",
-    "ru": "Сколько баллов лояльности начисляется за заказ?",
-    "en": "How many loyalty points are earned for an order?",
+    "ru": "Сколько баллов начисляется за каждые 100 рублей заказа в акции \"двойные баллы\"?",
+    "en": "How many points are earned per 100 rubles during the \"double points\" campaign?",
     "kw": [
      [
-      "c9730843d333d717ac03064c"
+      "34ccdf5a9822212c78ac3784"
      ]
     ]
    },
    {
     "id": "Q08",
-    "ru": "Сколько стоит доставка в Казахстан?",
-    "en": "How much does delivery to Kazakhstan cost?",
+    "ru": "На каком языке API отдаёт тексты ошибок по умолчанию?",
+    "en": "In which language does the API return error texts by default?",
     "kw": [
      [
-      "96478015b255a579eefecd38"
+      "234465ebe4bcabddac5596d0",
+      "2d040481de1ce05a48e50eb3",
+      "55c6cec14c029cdf0f849de9",
+      "e737485ea4b156f1121f74b8"
+     ],
+     [
+      "1912de700a14b5ef605dc4e0",
+      "31b79acbc1e00c549a50cb35",
+      "4162eef3845ecdf050170009",
+      "5e171582a07346377183227d",
+      "a80f656c03bd9a013c4534ae",
+      "aaa40e8d5a78fc8c4de54ff2",
+      "b3766f6f74ee08274af4204d",
+      "eeeaa50c954087f36e05db0b",
+      "f01f212bf7c08b1e2af549b5",
+      "f5b90b6efe394dd7f9e5c00a"
      ]
     ]
    },
    {
     "id": "Q09",
-    "ru": "Какую долю суммы заказа можно оплатить баллами лояльности?",
-    "en": "What share of the order amount can be paid with loyalty points?",
+    "ru": "Сколько времени даётся на подтверждение учётной записи после регистрации?",
+    "en": "How much time is given to confirm an account after registration?",
     "kw": [
      [
-      "2aa065ead9b1951d8fe9ab59"
+      "cbafe3da85e92bc9b83e5c54"
+     ],
+     [
+      "c1facd136203ec9245480fc4"
      ]
     ]
    },
    {
     "id": "Q10",
-    "ru": "Через какой платёжный шлюз проходят платежи?",
-    "en": "Which payment gateway processes the payments?",
+    "ru": "В какой момент баллы лояльности зачисляются на счёт - после оплаты заказа или после его получения?",
+    "en": "When are loyalty points credited - after the order is paid or after it is received?",
     "kw": [
      [
-      "32b24169ef87dbe22d4f22ab",
-      "ad1e5fd75272b5bd3fc059d6",
-      "cac768bf284cfd1d65350fa6"
+      "1d5a72ef8a5cd63f53fa9af4",
+      "260929a329866bf5ce76cad3",
+      "40dcb4b443a1fd7bba86f591",
+      "5961656cfc5fc07648f32550",
+      "6d5b884ef51ae1d7d19445f6",
+      "9693cfb3109d54b672553ffd",
+      "b46c1849693196d84880764e",
+      "cb997b9071a9f0a8b7eb47e3"
+     ],
+     [
+      "06b3c7ff67fa1e2b0f28d49c",
+      "08579750d9c02e61d23da3b3",
+      "1c5ed9aeff3716c0b0fe09c0",
+      "8d93559ee358e8ea0acfb8fc",
+      "925518b6f5face56598ae856",
+      "a63bafbc81bbc1d59e52845a",
+      "b20b652282ac6b0b6af5cdfe",
+      "c6fc87d8a73bd4858954feaf",
+      "ce6e39e1a695c02a5d87c19e"
      ]
     ]
    },
    {
     "id": "Q11",
-    "ru": "Какие способы оплаты поддерживает магазин?",
-    "en": "Which payment methods does the shop support?",
+    "ru": "Какая курьерская компания доставляет заказы Serenity?",
+    "en": "Which courier company delivers Serenity orders?",
     "kw": [
      [
-      "2e9b940e065c097374cff2d9",
-      "754137d4258375eabd756d7d",
-      "7a126b60ab5295704f09831c",
-      "9009e605e22930a1739b1d88",
-      "9c0f251ce886b5db1d71ba81",
-      "c98ff44643c128678894f0d9",
-      "e0d286fc3450296aa558167e"
-     ],
-     [
-      "526dfa9c1e031d44435683ba",
-      "d7dd41cb5d3a080069506ab6",
-      "dcb23a594b63d2853e94bbe8",
-      "f00ee25588a5307164eeec74"
+      "f3df887cc6504e2b0a68c75e"
      ]
     ]
    },
    {
     "id": "Q12",
-    "ru": "Какой максимальный вес посылки для курьерской доставки?",
-    "en": "What is the maximum parcel weight for courier delivery?",
+    "ru": "Какая минимальная сумма заказа и проверяется она до или после применения промокода?",
+    "en": "What is the minimum order amount and is it checked before or after the promo code is applied?",
     "kw": [
      [
-      "d9fa06a3fef42188b8fbcbb5"
+      "30747f060e1f74bb08a2840c"
+     ],
+     [
+      "9bbfff499f33a1dc8b8ed4db",
+      "ad39a415bff41234bb85471a"
      ]
     ]
    },
    {
     "id": "Q13",
-    "ru": "Сколько товаров можно добавить в избранное?",
-    "en": "How many products can be added to favourites?",
+    "ru": "При какой задержке сети воспроизводится двойное списание при оплате?",
+    "en": "At what network delay does the double charge reproduce?",
     "kw": [
      [
-      "c9730843d333d717ac03064c"
+      "448f779d7428e8f7de6ab014",
+      "63fd18d71feaf886601a9560",
+      "7dac1e257439cf480612f5c5",
+      "a1dea2ad2b214e3920770530",
+      "a69f794670679d6fa519e799",
+      "ad984bb0266b47d7b3d0a181",
+      "e4e7a85bdf6ad7320f6e7128",
+      "f0fe44fd9b5b2706da30498d"
      ]
     ]
    },
    {
     "id": "Q14",
-    "ru": "Сколько времени занимает модерация отзывов?",
-    "en": "How long does review moderation take?",
+    "ru": "На сколько дней продлён срок возврата для крупногабаритных товаров?",
+    "en": "By how many days is the return period extended for bulky items?",
     "kw": [
      [
-      "ba19dfe42ec25b5169fbe919"
+      "4f6787cccd8696fb9596b8e1"
      ]
     ]
    },
    {
     "id": "Q15",
-    "ru": "Какие банки дают кэшбэк при оплате через СБП в Serenity?",
-    "en": "Which banks give cashback for SBP payments in Serenity?",
+    "ru": "На сколько минут аналитик предлагала резервировать товар при старте оформления заказа и в какой релиз это взяли?",
+    "en": "For how many minutes did the analyst propose reserving goods at checkout start, and which release was it planned for?",
     "kw": [
      [
-      "092164e66ed02e1d322f20fd"
+      "df3fac43ec2285a454b5706f"
+     ],
+     [
+      "7e41e6397fda23e62e0b4fe4"
      ]
     ]
    },
    {
     "id": "Q16",
-    "ru": "Как часто обновляются остатки товаров на витрине?",
-    "en": "How often is the storefront stock updated?",
+    "ru": "Сколько кейсов упало в регрессе перед релизом 2.9 и из скольких?",
+    "en": "How many cases failed in the regression before release 2.9, and out of how many?",
     "kw": [
      [
-      "57853f6dc79b039c9c268fd3",
-      "ac049798a400743b0b4dc609",
-      "daeb36a423e9320e66b08a59",
-      "f074bc8ab3e1198bc6771a53"
+      "51f31159ad80b63889571dfa"
+     ],
+     [
+      "3e34395ead534de95a362a5e",
+      "b86a3b4c760236bbe35bbc66",
+      "f42799e9d2d3210ac2f8a68e"
      ]
     ]
    },
    {
     "id": "Q17",
-    "ru": "Какой параметр запроса защищает от двойного списания при оплате?",
-    "en": "Which request parameter protects against double charging?",
+    "ru": "Какая минимальная сумма заказа установлена для оптовых покупателей Serenity?",
+    "en": "What is the minimum order amount for Serenity wholesale customers?",
     "kw": [
      [
-      "14c0397d69c834a35401a718",
-      "2ad471524eb7ea79c99c7525",
-      "bca64f59f07b6f1548f2da39"
+      "27267af36e26f3c4f841721b"
      ]
     ]
    },
    {
     "id": "Q18",
-    "ru": "Какой код ошибки возвращается, если товар закончился на складе?",
-    "en": "Which error code is returned when a product is out of stock?",
+    "ru": "Через какой эндпоинт API оформляется возврат заказа в версии 2.9.1?",
+    "en": "Which API endpoint is used to return an order in version 2.9.1?",
     "kw": [
      [
-      "ea41eab1fe5fa509d7e5d917"
+      "fae324bcee6877285e23b737"
      ]
     ]
    },
    {
     "id": "Q19",
-    "ru": "В какие часы работает пункт самовывоза Serenity?",
-    "en": "What are the opening hours of the Serenity pick-up point?",
+    "ru": "Какие поля обязательно передать гостю в POST /orders по API 2.9.1?",
+    "en": "Which fields must a guest send in POST /orders according to API 2.9.1?",
     "kw": [
      [
-      "08c36ccfae63d153468148ae"
+      "1b65d2f4930b35f8dc4c5b16",
+      "ac9117bfb6a80d65818fd9ac",
+      "d092baa17022ebbcade175d0",
+      "fa115efbd49bf85c9c2d57ce"
+     ],
+     [
+      "1bed3d11cb86520281e06455",
+      "faacc31809ccadab21018470"
+     ],
+     [
+      "40c22ae41fca85bd328214ce",
+      "4b00e4e3cc38a1b8178fc956"
      ]
     ]
    },
    {
     "id": "Q20",
-    "ru": "В какой срок деньги возвращаются на карту при отмене оплаченного заказа?",
-    "en": "How soon is the money returned to the card when a paid order is cancelled?",
+    "ru": "Какой номер задачи в Jira про совместное использование промокода и баллов лояльности в одном заказе?",
+    "en": "What is the Jira ticket number about using a promo code and loyalty points in one order?",
     "kw": [
      [
-      "57853f6dc79b039c9c268fd3",
-      "ac049798a400743b0b4dc609",
-      "daeb36a423e9320e66b08a59",
-      "f074bc8ab3e1198bc6771a53"
+      "64fdb4535c43edfb31a4cc19"
      ]
     ]
    }
   ],
   "refuse": [
-   "1c483833c032627f14b660d5",
-   "3322ff9eeed3944bcba26678",
-   "43bceb66936904e03040359a",
-   "a3ed29ee51a15a8f7d1df2b6",
-   "f1dfe7a909cc9fd0eaded4b9"
+   "0213efb5c57213927b7b8fb5",
+   "10ccac4e6b18fa06804d22bc",
+   "4d301706c2ce3b0f2cda02c9",
+   "85a2bb5827bdfeba1b371ad0",
+   "bf6bea761e90a881a8235857",
+   "e6894f9d2396167b4a370b6a"
   ]
  },
  "robustness": {

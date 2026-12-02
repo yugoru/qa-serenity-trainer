@@ -336,12 +336,12 @@ async function loadIssues() {
     const head = el("tr", {}, ...["col_id", "col_sev", "col_title", "col_test", "col_source", "col_created"].map(
       (k, i) => el("th", { class: i >= 3 ? "col-opt" : "", text: t(k) })));
     const rows = items.slice().reverse().map((it) => el("tr", {},
-      el("td", { class: "mono", text: it.id }),
+      el("td", { class: "mono nowrap", text: it.id }),
       el("td", { class: "sev" }, it.severity ? el("span", { class: "badge in_progress", text: it.severity }) : "-"),
       el("td", {}, el("div", { text: it.title }), it.description ? el("div", { class: "issue-desc", text: it.description.slice(0, 300) }) : null),
-      el("td", { class: "col-opt mono", text: [it.test, it.incident].filter(Boolean).join(" / ") || "-" }),
-      el("td", { class: "col-opt", text: it.source || "-" }),
-      el("td", { class: "col-opt", text: (it.created_at || "").slice(0, 16).replace("T", " ") })));
+      el("td", { class: "col-opt mono test", text: [it.test, it.incident].filter(Boolean).join(" / ") || "-" }),
+      el("td", { class: "col-opt nowrap", text: it.source || "-" }),
+      el("td", { class: "col-opt nowrap", text: (it.created_at || "").slice(0, 16).replace("T", " ") })));
     holder.replaceChildren(el("table", { class: "issues" }, el("thead", {}, head), el("tbody", {}, ...rows)));
   } catch (e) {
     holder.replaceChildren(el("p", { class: "muted", text: e.message }));
