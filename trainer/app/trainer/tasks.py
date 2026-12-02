@@ -57,8 +57,8 @@ TASKS: list[dict[str, Any]] = [
                   "status_code: expected and actual are status codes.",
         },
         "criterion": {
-            "ru": "Засчитывается, если нормализованное описание совпадает с одним из заложенных расхождений.",
-            "en": "Counts when the normalized description matches one of the planted mismatches.",
+            "ru": "Засчитывается, если нормализованное описание совпадает с одним из известных тренажёру расхождений.",
+            "en": "Counts when the normalized description matches one of the mismatches known to the trainer.",
         },
     },
     {
