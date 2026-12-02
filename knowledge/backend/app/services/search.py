@@ -291,6 +291,9 @@ class SearchService:
                     "chunk_id": chunk["id"],
                     "doc_id": chunk["doc_id"],
                     "filename": doc.get("filename", "?"),
+                    # Путь документа относительно каталога, из которого его
+                    # загрузили (knowledge ingest сохраняет подкаталоги)
+                    "source_path": doc.get("filename", "?"),
                     "collection": doc.get("collection", "?"),
                     "source_type": doc.get("source_type", "generic"),
                     "page": chunk["page"],

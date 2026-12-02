@@ -12,18 +12,20 @@ from __future__ import annotations
 
 from backend.app.core.settings import AppPaths, Secrets
 from backend.app.models.db import Database
-from backend.app.services.autotune import AutotuneService
 from backend.app.services.chat import ChatService
 from backend.app.services.chunking import ChunkService
 from backend.app.services.documents import DocumentService
 from backend.app.services.embeddings import EmbeddingService
 from backend.app.services.eval import EvalService
 from backend.app.services.fakes import FakeLLM
+from backend.app.services.generators import GeneratorService
 from backend.app.services.history import HistoryService
 from backend.app.services.ingestion import IngestionService
 from backend.app.services.lexical import LexicalIndex
 from backend.app.services.llm import LLMService
 from backend.app.services.loaders.registry import LoaderRegistry
+from backend.app.services.otel import build_exporter
+from backend.app.services.pricing import PriceTable
 from backend.app.services.rerank import RerankService
 from backend.app.services.search import SearchService
 from backend.app.services.semantic_cache import SemanticCache
@@ -98,7 +100,13 @@ class ServiceContainer:
             get_embedder=self.get_embedder,
             get_reranker=self.get_reranker,
         )
-        self.traces = TraceService(self.db)
+        self.prices = PriceTable.load(self.paths.prices_file)
+        self.traces = TraceService(
+            self.db,
+            get_config=lambda: self.settings.config,
+            prices=self.prices,
+            exporter=build_exporter(),  # None, если OTEL_ENABLED не включён
+        )
         self.history = HistoryService(self.db)
         self.chat = ChatService(
             search=self.search,
@@ -110,20 +118,21 @@ class ServiceContainer:
             get_embedder=self.get_embedder,
         )
         self.stats = StatsService(self.db, self.paths, self.traces)
-        self.autotune = AutotuneService(
-            settings_service=self.settings,
-            ingestion=self.ingestion,
-            eval_service=None,  # eval создаётся ниже, ссылка ставится после
-            db=self.db,
-        )
         self.eval = EvalService(
             chat=self.chat,
             search=self.search,
             db=self.db,
             get_config=lambda: self.settings.config,
-            get_llm=self.get_llm,
+            datasets_dir=self.paths.eval_dir,
         )
-        self.autotune.eval = self.eval
+        self.generators = GeneratorService(
+            generators_dir=self.paths.generators_dir,
+            chat=self.chat,
+            search=self.search,
+            traces=self.traces,
+            get_llm=self.get_llm,
+            get_config=lambda: self.settings.config,
+        )
 
     # ── фабрики с кэшем: настройки могли поменяться в рантайме ───────
 

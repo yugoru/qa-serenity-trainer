@@ -44,7 +44,7 @@ class APIClient:
             response = self._client.request(method, path, **kwargs)
         except httpx.ConnectError as exc:
             raise APIError(
-                "Без паники: Backend недоступен.",
+                "Backend недоступен.",
                 hint="Запустите backend: `docker compose up` или "
                      "`uv run uvicorn backend.app.main:app --port 8000`.",
             ) from exc
@@ -132,7 +132,7 @@ class APIClient:
                         yield json.loads(line[len("data: "):])
         except httpx.ConnectError as exc:
             raise APIError(
-                "Без паники: Backend недоступен.",
+                "Backend недоступен.",
                 hint="Запустите backend и обновите страницу.",
             ) from exc
 
@@ -140,21 +140,17 @@ class APIClient:
         params["stream"] = False
         return self._request("POST", "/api/ask", json=params)
 
-    # ── анализ документации ──────────────────────────────────────────
+    # ── генераторы ───────────────────────────────────────────────────
 
-    def analysis_checks(self) -> list[dict]:
-        return self._request("GET", "/api/analyze/checks")
+    def generators(self) -> list[dict]:
+        return self._request("GET", "/api/generators")
 
-    def analyze_stream(
-        self, collection: str, checks: list[str],
-        include_product_context: bool = True,
-    ) -> Iterator[dict]:
-        """Стриминг отчёта ревью документации по коллекции."""
+    def generate_stream(self, gen_id: str, **params: Any) -> Iterator[dict]:
+        """Стриминг генератора: notice, token, citations, usage, done, error."""
+        params["stream"] = True
         try:
             with self._client.stream(
-                "POST", "/api/analyze",
-                json={"collection": collection, "checks": checks,
-                      "include_product_context": include_product_context},
+                "POST", f"/api/generators/{gen_id}/run", json=params,
             ) as response:
                 if response.status_code >= 400:
                     response.read()
@@ -164,7 +160,7 @@ class APIClient:
                         yield json.loads(line[len("data: "):])
         except httpx.ConnectError as exc:
             raise APIError(
-                "Без паники: Backend недоступен.",
+                "Backend недоступен.",
                 hint="Запустите backend и обновите страницу.",
             ) from exc
 
@@ -209,7 +205,7 @@ class APIClient:
                     if line.startswith("data: "):
                         yield json.loads(line[len("data: "):])
         except httpx.ConnectError as exc:
-            raise APIError("Без паники: Backend недоступен.",
+            raise APIError("Backend недоступен.",
                            hint="Запустите backend и обновите страницу.") from exc
 
     # ── история ──────────────────────────────────────────────────────
@@ -234,17 +230,6 @@ class APIClient:
 
     def run_eval(self, **params: Any) -> dict:
         return self._request("POST", "/api/eval/run", json=params)
-
-    def start_autotune(self, dataset: str, collection: str | None,
-                       max_experiments: int) -> str:
-        return self._request(
-            "POST", "/api/autotune",
-            json={"dataset": dataset, "collection": collection,
-                  "max_experiments": max_experiments},
-        )["task_id"]
-
-    def autotune_progress(self, task_id: str) -> dict:
-        return self._request("GET", f"/api/autotune/{task_id}")
 
     def eval_reports(self) -> list[dict]:
         return self._request("GET", "/api/eval/reports")

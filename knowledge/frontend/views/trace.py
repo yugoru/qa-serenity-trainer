@@ -1,9 +1,11 @@
-"""🔍 Трейс запроса — полная прозрачность конвейера.
+"""Трейсы: последние запросы и разбор одного трейса.
 
-Отвечает на главный вопрос отладки RAG: «почему ассистент так ответил?»
-Этапы с таймингами, переписанный вопрос, найденные чанки,
-финальный промпт целиком и расход токенов.
+Этапы с таймингами, переписанный вопрос, найденные чанки (с путём
+документа), финальный промпт целиком, токены и стоимость. Экспорт в JSON -
+тот же формат, что у `knowledge trace export <id> --format json`.
 """
+
+import json
 
 import pandas as pd
 import streamlit as st
@@ -12,17 +14,30 @@ from api_client import APIError
 from components.common import get_client, show_error
 from components.icons import page_header
 
-page_header("trace", "Трейс запроса")
+page_header("trace", "Трейсы")
 
 client = get_client()
 
+with st.expander("Последние трейсы", expanded=not st.session_state.get("last_trace_id")):
+    try:
+        recent = client.recent_traces(30)
+    except APIError as exc:
+        show_error(exc)
+        recent = []
+    if recent:
+        st.dataframe(pd.DataFrame([
+            {"ID": t["id"], "Когда": t["created_at"][:19], "Тип": t["kind"],
+             "мс": t["total_ms"], "Вопрос": (t["question"] or "")[:90]}
+            for t in recent
+        ]), use_container_width=True, hide_index=True)
+    else:
+        st.caption("Трейсов пока нет: задайте вопрос или выполните поиск.")
+
 default_trace = st.session_state.get("last_trace_id", "")
 trace_id = st.text_input("ID трейса", value=default_trace,
-                         placeholder="возьмите из чата или со страницы Статистика")
+                         placeholder="из ответа ассистента, генератора, eval или списка выше")
 
 if not trace_id:
-    st.info("Каждый вопрос и поиск оставляет трейс. Скопируйте его ID из 💬 Чата "
-            "(строка «trace: ...») или выберите на странице 📊 Статистика.")
     st.stop()
 
 try:
@@ -32,8 +47,11 @@ except APIError as exc:
     st.stop()
 
 kind_label = {"ask": "вопрос", "compare": "вопрос + сравнение без RAG",
-              "search": "поиск"}.get(trace["kind"], trace["kind"])
+              "search": "поиск", "generate": "генератор",
+              "analysis": "анализ документации"}.get(trace["kind"], trace["kind"])
 st.markdown(f"**Тип:** {kind_label} · **Когда:** {trace['created_at'][:19]}")
+st.download_button("Экспорт JSON", json.dumps(trace, ensure_ascii=False, indent=2),
+                   file_name=f"trace-{trace['id']}.json", mime="application/json")
 
 if trace["question"]:
     st.markdown(f"**Вопрос:** {trace['question']}")
@@ -64,12 +82,16 @@ with col1:
     st.subheader("Параметры запроса")
     st.json(trace["params"], expanded=False)
 with col2:
-    st.subheader("Токены")
+    st.subheader("Токены и стоимость")
     usage = trace.get("usage") or {}
     if usage:
         estimated = " (оценка)" if usage.get("estimated") else ""
-        st.markdown(f"- промпт: **{usage.get('prompt_tokens', '—')}**{estimated}\n"
-                    f"- ответ: **{usage.get('completion_tokens', '—')}**{estimated}")
+        cost = usage.get("cost_usd")
+        cost_text = "нет в таблице цен" if cost is None else f"${cost:.6f}"
+        st.markdown(f"- промпт: **{usage.get('prompt_tokens', '-')}**{estimated}\n"
+                    f"- ответ: **{usage.get('completion_tokens', '-')}**{estimated}\n"
+                    f"- модель: {usage.get('provider') or '-'} / {usage.get('model') or '-'}\n"
+                    f"- стоимость: **{cost_text}**")
     else:
         st.caption("Провайдер не вернул usage.")
 
@@ -78,8 +100,9 @@ with col2:
 st.subheader(f"Найденные чанки ({len(trace['chunks'])})")
 for hit in trace["chunks"]:
     page = f", стр. {hit['page']}" if hit.get("page") else ""
-    with st.expander(f"№{hit['rank']} · {hit['filename']}{page} · "
+    with st.expander(f"№{hit['rank']} · {hit.get('source_path') or hit['filename']}{page} · "
                      f"score {hit['score']:.4f}"):
+        st.caption(f"chunk_id: {hit['chunk_id']}")
         st.text(hit["text"])
 
 # ── финальный промпт ─────────────────────────────────────────────────

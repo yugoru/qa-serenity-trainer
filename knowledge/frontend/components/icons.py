@@ -124,10 +124,7 @@ ICONS: dict[str, str] = {
 
 # Порядок пунктов бокового меню — должен совпадать со списком pages
 # в frontend/app.py: по нему CSS подставляет SVG вместо эмодзи
-NAV_ORDER = [
-    "home", "docs", "chat", "lab", "audit", "cases", "prompts",
-    "eval", "settings", "stats", "trace", "book", "info",
-]
+NAV_ORDER = ["docs", "chat", "lab", "cases", "eval", "trace", "settings"]
 
 
 def nav_css() -> str:

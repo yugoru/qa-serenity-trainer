@@ -22,6 +22,7 @@ from backend.app.api import (
     analysis,
     documents,
     eval,
+    generators,
     health,
     history,
     search,
@@ -48,7 +49,8 @@ def create_app(container: ServiceContainer | None = None) -> FastAPI:
     app = FastAPI(
         title=APP_NAME,
         version=APP_VERSION,
-        description="Учебное RAG-приложение для курса «ИИ в тестировании»",
+        description="База знаний QA.GURU AI Workbench: индексация документов, "
+                    "гибридный поиск, ответы со ссылками, трейсы, eval и генераторы",
         lifespan=lifespan,
     )
 
@@ -70,7 +72,7 @@ def create_app(container: ServiceContainer | None = None) -> FastAPI:
     async def optional_token_auth(request: Request, call_next):
         """Опциональная защита API одним токеном.
 
-        По умолчанию выключена (учебный локальный инструмент). Если backend
+        По умолчанию выключена (локальный инструмент). Если backend
         выставляется за пределы localhost — задайте API_AUTH_TOKEN в .env,
         и все запросы (кроме /api/health) должны прийти с заголовком
         Authorization: Bearer <токен>. Frontend подхватывает тот же токен
@@ -115,7 +117,7 @@ def create_app(container: ServiceContainer | None = None) -> FastAPI:
             },
         )
 
-    for router_module in (health, documents, search, analysis, settings,
+    for router_module in (health, documents, search, analysis, generators, settings,
                           history, eval, stats):
         app.include_router(router_module.router)
 

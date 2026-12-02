@@ -33,35 +33,26 @@ def run_page(relative_path: str) -> AppTest:
     return at
 
 
-def test_home_shows_error_instead_of_crash():
+def test_app_shows_error_instead_of_crash():
     at = run_page("frontend/app.py")
     assert not at.exception
     assert any("Backend недоступен" in e.value for e in at.error)
 
 
-def test_chat_page_renders():
-    at = run_page("frontend/views/chat.py")
+@pytest.mark.parametrize("page", [
+    "docs", "chat", "lab", "generators", "evaluation", "trace", "settings",
+])
+def test_page_renders_without_backend(page):
+    at = run_page(f"frontend/views/{page}.py")
     assert not at.exception
 
 
-def test_prompts_page_renders_library():
-    at = run_page("frontend/views/prompts.py")
-    assert not at.exception
-    # Библиотека промптов читается из config/prompts.yaml и показывается
-    body = "".join(m.value for m in at.markdown)
-    assert "Библиотека промптов" in body
+def test_nav_matches_pages():
+    """Иконки меню идут в том же порядке, что и страницы app.py."""
+    from components.icons import NAV_ORDER
 
-
-def test_textbook_page_renders():
-    at = run_page("frontend/views/book.py")
-    assert not at.exception
-    body = "".join(m.value for m in at.markdown)
-    assert "Почему это, а не то" in body
-
-
-def test_about_page_renders():
-    at = run_page("frontend/views/about.py")
-    assert not at.exception
+    app_source = (ROOT / "frontend" / "app.py").read_text(encoding="utf-8")
+    assert app_source.count("st.Page(") == len(NAV_ORDER)
 
 
 def test_all_svg_icons_are_valid_xml():

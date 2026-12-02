@@ -57,7 +57,7 @@ class HistoryService:
 
     def export_markdown(self, session_id: str) -> str:
         """Экспорт диалога в Markdown-файл."""
-        lines = [f"# Диалог «{session_id}» — QA RAG Studio", ""]
+        lines = [f"# Диалог «{session_id}» - Workbench Knowledge", ""]
         for message in self.get_messages(session_id):
             author = "🙋 Вопрос" if message["role"] == "user" else "🤖 Ответ"
             lines.append(f"### {author}")

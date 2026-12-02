@@ -18,6 +18,7 @@ from backend.app.models.schemas import (
     UsageInfo,
 )
 from backend.app.services.container import ServiceContainer
+from backend.app.services.eval import answer_is_refusal
 
 router = APIRouter(tags=["search"])
 
@@ -103,8 +104,10 @@ async def ask(body: AskRequest, container: ServiceContainer = Depends(get_contai
             from backend.app.core.errors import AppError
 
             raise AppError(event["error"], event.get("hint", ""))
+    answer = "".join(answer_parts).strip()
     return AskResponse(
-        answer="".join(answer_parts).strip(),
+        answer=answer,
+        refused=answer_is_refusal(answer),
         answer_no_rag=answer_no_rag,
         citations=citations,
         trace_id=trace_id,
@@ -114,6 +117,7 @@ async def ask(body: AskRequest, container: ServiceContainer = Depends(get_contai
 
 
 @router.get("/api/trace/{trace_id}", response_model=TraceOut)
+@router.get("/api/traces/{trace_id}", response_model=TraceOut)
 def get_trace(
     trace_id: str, container: ServiceContainer = Depends(get_container)
 ) -> TraceOut:
@@ -131,6 +135,20 @@ def recent_traces(
     limit: int = 20, container: ServiceContainer = Depends(get_container)
 ) -> list[TraceListItem]:
     return [TraceListItem(**t) for t in container.traces.recent(limit)]
+
+
+@router.get("/api/chunks/{chunk_id}", response_model=ChunkHit)
+def get_chunk(
+    chunk_id: str, container: ServiceContainer = Depends(get_container)
+) -> ChunkHit:
+    """Полный текст чанка с метаданными - для MCP-инструмента get_chunk."""
+    hits = container.search.hydrate([(chunk_id, 0.0)])
+    if not hits:
+        raise NotFoundError(
+            f"Чанк «{chunk_id}» не найден.",
+            hint="id чанков возвращает поиск (POST /api/search, поле chunk_id).",
+        )
+    return ChunkHit(**hits[0])
 
 
 @router.delete("/api/traces")

@@ -8,9 +8,10 @@
 Смешанные документы (часть страниц — текст, часть — скан)
 обрабатываются постранично.
 
-Docling и OCR-движки — тяжёлые зависимости (extras `parsing`),
-поэтому импортируются лениво, внутри функций. Если они не установлены,
-пользователь получает понятную подсказку, а не ImportError.
+Docling и OCR-движки — тяжёлые зависимости (extra `ocr`, в базовый
+Docker-образ не входят), поэтому импортируются лениво, внутри функций.
+Без них PDF с текстовым слоем читается как обычно, страницы-сканы
+пропускаются с предупреждением, а изображения дают понятную подсказку.
 """
 
 from __future__ import annotations
@@ -27,6 +28,21 @@ from backend.app.services.loaders.base import Block, ParsedDocument
 # Если на странице меньше символов — считаем, что текстового слоя нет
 # (пустая строка или мусор из битого экспорта) и страница уходит в OCR.
 TEXT_LAYER_MIN_CHARS = 25
+
+OCR_HINT = (
+    "Установите OCR-зависимости: `uv sync --extra server --extra ocr` или соберите "
+    "образ с OCR: `KNOWLEDGE_EXTRAS=\"ml ocr\" docker compose build knowledge`."
+)
+
+
+def docling_available() -> bool:
+    """Установлен ли Docling (extra `ocr`)."""
+    try:
+        import docling  # noqa: F401
+    except ImportError:
+        return False
+    return True
+
 
 # Кэш конвертеров Docling: создание конвертера дорогое (загрузка моделей),
 # поэтому один конвертер на комбинацию параметров OCR.
@@ -49,11 +65,8 @@ def _get_converter(do_ocr: bool, engine: str, languages: tuple[str, ...]):
         from docling.document_converter import DocumentConverter, PdfFormatOption
     except ImportError as exc:
         raise AppError(
-            message="Библиотека Docling не установлена — парсинг этого формата недоступен.",
-            hint=(
-                "Установите зависимости парсинга: `uv sync --extra parsing` "
-                "или запустите приложение в Docker (там всё уже установлено)."
-            ),
+            message="Docling не установлен: OCR и разбор этого формата недоступны.",
+            hint=OCR_HINT,
             status_code=500,
         ) from exc
 
@@ -113,6 +126,20 @@ class DoclingLoader:
                     blocks.append(Block(text=text, page=page_number))
                 else:
                     pages_for_ocr.append(page_number)
+
+            # Без Docling страницы-сканы пропускаем, если в документе есть
+            # текст; если текста нет совсем — понятная ошибка с подсказкой
+            if pages_for_ocr and not docling_available():
+                if not blocks:
+                    raise AppError(
+                        f"В «{path.name}» нет текстового слоя, а OCR не установлен.",
+                        hint=OCR_HINT,
+                    )
+                logger.warning(
+                    "OCR не установлен: пропущены страницы {} файла {}",
+                    pages_for_ocr, path.name,
+                )
+                pages_for_ocr = []
 
             # Страницы без текстового слоя прогоняем через OCR — каждую
             # отдельно, чтобы сохранить номер страницы в метаданных

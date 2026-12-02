@@ -1,9 +1,4 @@
-"""📈 Оценка — прогон датасетов, отчёты, сравнение «до/после».
-
-RAG — это продукт, и тестировать его нужно как продукт: датасет вопросов —
-это тест-кейсы, прогон — регрессия, сравнение прогонов — impact-анализ
-изменения настроек.
-"""
+"""Eval - прогон наборов вопросов, отчёты с метриками и стоимостью, сравнение прогонов."""
 
 import csv
 import io
@@ -16,7 +11,7 @@ from api_client import APIError
 from components.common import get_client, show_error, stale_index_banner
 from components.icons import page_header
 
-page_header("eval", "Оценка качества")
+page_header("eval", "Eval")
 
 client = get_client()
 stale_index_banner()
@@ -38,9 +33,9 @@ dataset_name = None
 cases = None
 if source == "Встроенный":
     if builtin:
-        dataset_name = st.selectbox("Встроенные датасеты (examples/eval/)", builtin)
+        dataset_name = st.selectbox("Наборы из каталога EVAL_DIR", builtin)
     else:
-        st.info("Встроенные датасеты не найдены (каталог examples/eval/).")
+        st.info("Наборы не найдены: проверьте EVAL_DIR backend (по умолчанию eval/).")
 else:
     uploaded = st.file_uploader("Файл датасета", type=["yaml", "yml", "csv"])
     if uploaded:
@@ -79,7 +74,7 @@ else:
         except (yaml.YAMLError, KeyError) as exc:
             st.error(f"Не удалось разобрать датасет: {exc}")
 
-run_col1, run_col2 = st.columns([1, 2])
+run_col1, _ = st.columns([1, 2])
 with run_col1:
     try:
         collections = [c["name"] for c in client.list_collections()]
@@ -87,16 +82,10 @@ with run_col1:
         collections = []
     collection_choice = st.selectbox("Коллекция", ["— все —", *collections])
     collection = None if collection_choice == "— все —" else collection_choice
-with run_col2:
-    use_judge = st.checkbox(
-        "LLM-as-judge (groundedness)",
-        help="Дополнительная оценка: LLM проверяет, подтверждён ли ответ фрагментами. "
-             "Требует работающего LLM-провайдера и расходует токены.",
-    )
 
 if st.button("▶️ Запустить прогон", type="primary",
              disabled=not (dataset_name or cases)):
-    payload = {"collection": collection, "use_llm_judge": use_judge}
+    payload = {"collection": collection}
     if source == "Встроенный":
         payload["dataset"] = dataset_name
     else:
@@ -117,12 +106,20 @@ if st.button("▶️ Запустить прогон", type="primary",
 def render_report(report: dict) -> None:
     summary = report["summary"]
     st.markdown(f"**Датасет:** {report['dataset_name']} · {report['created_at'][:19]}")
-    metric_cols = st.columns(5)
+    metric_cols = st.columns(7)
     metric_cols[0].metric("Вопросов", summary["total"])
     metric_cols[1].metric("Retrieval hit", _pct(summary["retrieval_hit_rate"]))
     metric_cols[2].metric("Покрытие слов", _pct(summary["keyword_coverage_avg"]))
     metric_cols[3].metric("Точность отказов", _pct(summary["refusal_accuracy"]))
     metric_cols[4].metric("Средняя латентность", f"{summary['avg_latency_ms']:.0f} мс")
+    tokens = summary.get("total_prompt_tokens", 0) + summary.get("total_completion_tokens", 0)
+    metric_cols[5].metric("Токены", f"{tokens}")
+    cost = summary.get("total_cost_usd")
+    metric_cols[6].metric(
+        "Стоимость", "-" if cost is None else f"${cost:.4f}",
+        help=None if summary.get("cost_complete", True)
+        else "Часть моделей отсутствует в таблице цен config/prices.yaml",
+    )
 
     st.caption("Настройки прогона: " + ", ".join(
         f"{k}={v}" for k, v in report.get("settings", {}).items()
@@ -137,7 +134,10 @@ def render_report(report: dict) -> None:
                 "Coverage": r["keyword_coverage"],
                 "Отказ": _mark(r["refused_correctly"]),
                 "мс": r["latency_ms"],
+                "Токены": (r.get("prompt_tokens") or 0) + (r.get("completion_tokens") or 0),
+                "USD": r.get("cost_usd"),
                 "Пройден": "✅" if r["passed"] else "❌",
+                "trace": r.get("trace_id") or "",
             }
             for r in report["rows"]
         ]
@@ -168,75 +168,8 @@ if "last_eval_report" in st.session_state:
 # ── сравнение прогонов «до/после» ────────────────────────────────────
 
 st.divider()
-with st.expander("🎯 Автоподбор настроек под ваши документы"):
-    st.caption(
-        "Цикл «мутация → замер → оставить/откатить»: система перебирает "
-        "настройки (chunk_size, режим поиска, top_k…), гоняет выбранный "
-        "датасет после каждого изменения и оставляет только улучшения. "
-        "Датасет замораживается на весь цикл. ⚠️ Каждый эксперимент — "
-        "полный прогон датасета (и переиндексация для части параметров): "
-        "это время и деньги на API."
-    )
-    tune_col1, tune_col2, tune_col3 = st.columns([1.4, 1.2, 1])
-    with tune_col1:
-        tune_dataset = st.selectbox("Датасет-мерило", builtin or ["—"],
-                                    key="tune_dataset")
-    with tune_col2:
-        tune_collection_choice = st.selectbox(
-            "Коллекция", ["— все —", *collections], key="tune_collection")
-        tune_collection = (None if tune_collection_choice == "— все —"
-                           else tune_collection_choice)
-    with tune_col3:
-        tune_budget = st.slider("Бюджет экспериментов", 2, 20, 8)
-
-    if st.button("🎯 Запустить автоподбор", disabled=not builtin):
-        try:
-            st.session_state["autotune_task"] = client.start_autotune(
-                tune_dataset, tune_collection, tune_budget)
-        except APIError as exc:
-            show_error(exc)
-
-    tune_task = st.session_state.get("autotune_task")
-    if tune_task:
-        import time as _time
-        status_box = st.empty()
-        table_box = st.empty()
-        while True:
-            try:
-                tp = client.autotune_progress(tune_task)
-            except APIError as exc:
-                show_error(exc)
-                st.session_state.pop("autotune_task", None)
-                break
-            with status_box.container():
-                st.markdown(f"**{tp['stage'] or 'запуск'}** · базовый балл: "
-                            f"`{tp['baseline_score']}` → лучший: "
-                            f"`{tp['best_score']}`")
-            if tp["experiments"]:
-                table_box.dataframe(pd.DataFrame([
-                    {"Параметр": e["param"], "Значение": str(e["value"]),
-                     "Балл": e["score"],
-                     "Решение": "✅ оставлено" if e["kept"] else "↩️ откат",
-                     "Ошибка": e["error"] or ""}
-                    for e in tp["experiments"]
-                ]), use_container_width=True, hide_index=True)
-            if tp["status"] in ("done", "error"):
-                st.session_state.pop("autotune_task", None)
-                if tp["status"] == "done":
-                    st.success(
-                        f"Готово: балл {tp['baseline_score']} → {tp['best_score']}. "
-                        "Лучшие настройки уже применены и сохранены "
-                        "(посмотреть — в Настройках)."
-                    )
-                else:
-                    show_error(APIError(tp["error"] or "Автоподбор прерван"))
-                break
-            _time.sleep(3)
-
-st.divider()
 st.subheader("Сравнение прогонов «до/после»")
-st.caption("Учебный сценарий: поменяли chunk_size → переиндексировали → "
-           "прогнали датасет ещё раз → сравнили метрики.")
+st.caption("Два сохранённых прогона рядом: метрики и расход.")
 
 try:
     reports = client.eval_reports()
@@ -271,6 +204,9 @@ else:
             ("Точность отказов", "refusal_accuracy"),
             ("Доля пройденных", "passed_rate"),
             ("Средняя латентность, мс", "avg_latency_ms"),
+            ("Токены prompt", "total_prompt_tokens"),
+            ("Токены completion", "total_completion_tokens"),
+            ("Стоимость, USD", "total_cost_usd"),
         ]
         comparison = []
         for title, key in metrics:

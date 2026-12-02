@@ -65,7 +65,7 @@ def import_profile(
     if version > PROFILE_VERSION:
         raise AppError(
             f"Профиль создан более новой версией приложения (формат {version}).",
-            hint="Обновите QA RAG Studio или экспортируйте профиль заново "
+            hint="Обновите knowledge или экспортируйте профиль заново "
                  "из текущей версии.",
         )
     container.settings.import_profile(body)

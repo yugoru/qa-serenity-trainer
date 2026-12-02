@@ -154,8 +154,8 @@ except APIError as exc:
     st.stop()
 
 if not documents:
-    st.info("Пока пусто. Загрузите файлы выше — например, поэму из `examples/poem/` "
-            "или документы магазина из `examples/shop/`.")
+    st.info("Пока пусто. Загрузите файлы выше или из терминала: "
+            "`knowledge ingest ../product-docs --collection serenity`.")
 else:
     table = pd.DataFrame(
         [

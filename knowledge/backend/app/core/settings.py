@@ -5,7 +5,10 @@
 1. ``config/settings.default.json`` — дефолты, лежат в репозитории;
 2. ``storage/settings.json`` — то, что пользователь поменял в UI
    (создаётся автоматически при первом сохранении);
-3. переменные окружения / ``.env`` — ТОЛЬКО секреты (API-ключи) и пути.
+3. переменные окружения / ``.env`` — секреты (API-ключи), пути и стартовый
+   выбор LLM (``LLM_PROVIDER``, ``LLM_MODEL``, ``LLM_BASE_URL``). Переменные
+   LLM задают значения по умолчанию: правки из UI (storage/settings.json)
+   имеют приоритет над ними.
 
 Важно: секреты никогда не сохраняются в settings.json и никогда
 не отдаются наружу через API — только флаг «ключ задан / не задан».
@@ -15,6 +18,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal
@@ -37,7 +41,7 @@ class LLMSettings(BaseModel):
     """
 
     provider: Literal[
-        "openai", "deepseek", "kimi", "ollama", "lmstudio", "custom", "fake"
+        "openai", "deepseek", "openrouter", "kimi", "ollama", "lmstudio", "custom", "fake"
     ] = "ollama"
     base_url: str | None = None
     model: str = "qwen2.5:7b-instruct"
@@ -167,6 +171,7 @@ class Secrets(BaseSettings):
 
     openai_api_key: str = ""
     deepseek_api_key: str = ""
+    openrouter_api_key: str = ""
     kimi_api_key: str = ""
     custom_llm_api_key: str = ""
     embeddings_api_key: str = ""
@@ -185,6 +190,13 @@ class AppPaths(BaseSettings):
     storage_dir: Path = Path("storage")
     documents_dir: Path = Path("documents")
     config_dir: Path = Path("config")
+    # Каталог eval-наборов (*.yaml / *.csv). По умолчанию - пример Serenity;
+    # для своего проекта укажите EVAL_DIR=/путь/к/своим/наборам
+    eval_dir: Path = Path("eval")
+    # Реестр генераторов (_registry.yml) и их промпты (*.md)
+    generators_dir: Path = Path("generators")
+    # Таблица цен моделей для подсчёта стоимости запросов
+    prices_file: Path = Path("config/prices.yaml")
 
     def ensure_dirs(self) -> None:
         """Создать каталоги данных, если их ещё нет."""
@@ -221,6 +233,13 @@ LLM_PRESETS: dict[str, LLMPreset] = {
         base_url="https://api.deepseek.com/v1",
         secret_field="deepseek_api_key",
         default_model="deepseek-chat",
+        needs_key=True,
+    ),
+    "openrouter": LLMPreset(
+        title="OpenRouter",
+        base_url="https://openrouter.ai/api/v1",
+        secret_field="openrouter_api_key",
+        default_model="deepseek/deepseek-chat",
         needs_key=True,
     ),
     "kimi": LLMPreset(
@@ -302,13 +321,49 @@ def deep_merge(base: dict[str, Any], override: dict[str, Any]) -> dict[str, Any]
     return result
 
 
+def env_overrides(environ: dict[str, str] | None = None) -> dict[str, Any]:
+    """Стартовый выбор LLM и эмбеддингов из окружения (.env).
+
+    LLM_PROVIDER / LLM_MODEL / LLM_BASE_URL выбирают провайдера без захода
+    в UI - удобно для docker compose и CI. EMBEDDINGS_PROVIDER /
+    EMBEDDINGS_MODEL - то же для эмбеддингов (fake - для тестов без сети).
+    """
+    env = os.environ if environ is None else environ
+    llm: dict[str, Any] = {}
+    provider = env.get("LLM_PROVIDER", "").strip().lower()
+    if provider:
+        if provider not in LLM_PRESETS:
+            raise ValueError(
+                f"LLM_PROVIDER={provider}: неизвестный провайдер. "
+                f"Допустимо: {', '.join(LLM_PRESETS)}"
+            )
+        llm["provider"] = provider
+        llm["model"] = LLM_PRESETS[provider].default_model
+    if env.get("LLM_MODEL", "").strip():
+        llm["model"] = env["LLM_MODEL"].strip()
+    if env.get("LLM_BASE_URL", "").strip():
+        llm["base_url"] = env["LLM_BASE_URL"].strip()
+    embeddings: dict[str, Any] = {}
+    if env.get("EMBEDDINGS_PROVIDER", "").strip():
+        embeddings["provider"] = env["EMBEDDINGS_PROVIDER"].strip().lower()
+    if env.get("EMBEDDINGS_MODEL", "").strip():
+        embeddings["model"] = env["EMBEDDINGS_MODEL"].strip()
+    result: dict[str, Any] = {}
+    if llm:
+        result["llm"] = llm
+    if embeddings:
+        result["embeddings"] = embeddings
+    return result
+
+
 def load_config(config_dir: Path, storage_dir: Path) -> AppConfig:
-    """Собрать конфигурацию: дефолты из репозитория + правки пользователя."""
+    """Собрать конфигурацию: дефолты из репозитория + окружение + правки из UI."""
     data: dict[str, Any] = {}
 
     default_path = config_dir / "settings.default.json"
     if default_path.exists():
         data = json.loads(default_path.read_text(encoding="utf-8"))
+    data = deep_merge(data, env_overrides())
 
     user_path = storage_dir / "settings.json"
     if user_path.exists():

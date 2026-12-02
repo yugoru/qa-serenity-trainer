@@ -28,8 +28,9 @@ from backend.app.services.loaders.confluence_loader import (
     ConfluenceHTMLLoader,
     detect_confluence_html,
 )
-from backend.app.services.loaders.docling_loader import DoclingLoader
+from backend.app.services.loaders.docling_loader import DoclingLoader, docling_available
 from backend.app.services.loaders.jira_loader import JiraCSVLoader, detect_jira_csv
+from backend.app.services.loaders.office_loader import OfficeXMLLoader
 from backend.app.services.loaders.openapi_loader import OpenAPILoader, looks_like_openapi
 from backend.app.services.loaders.text_loader import CodeLoader, TextLoader
 
@@ -85,6 +86,8 @@ class LoaderRegistry:
             return ConfluenceHTMLLoader()
         if source_type == "code":
             return CodeLoader(relative_path=filename)
+        if extension in ("docx", "pptx") and not docling_available():
+            return OfficeXMLLoader()
         if source_type == "scan" or extension in DOCLING_EXTENSIONS:
             return DoclingLoader(ocr=ocr, force_ocr=force_ocr)
         if extension in ("html", "htm"):

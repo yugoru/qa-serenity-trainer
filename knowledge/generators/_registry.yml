@@ -1,0 +1,86 @@
+# Реестр генераторов knowledge.
+#
+# Генератор = запись в этом файле + файл промпта рядом (prompt_file).
+# Файлы перечитываются при каждом запуске: правка применяется без перезапуска.
+# Каталог можно подменить переменной GENERATORS_DIR.
+#
+# Поля записи:
+#   id               - уникальный идентификатор (латиница, без пробелов)
+#   title            - заголовок в UI
+#   description      - короткое описание
+#   type             - prompt (по умолчанию) | doc_analysis
+#   prompt_file      - файл промпта (секции --- SYSTEM --- / --- USER ---,
+#                      плейсхолдеры {{name}}, комментарии <!-- --> модели не видны)
+#   temperature      - температура для этого генератора (необязательно)
+#   use_docs         - можно ли подмешать фрагменты из базы знаний (по умолчанию true)
+#   docs_query_field - поле, по тексту которого ищутся фрагменты
+#                      (по умолчанию первое обязательное)
+#   inputs           - поля формы; name = плейсхолдер {{name}} в промпте
+#     type: textarea | text | select | collection | multiselect
+#     required: true|false; default: "..."; options: [...] (для select)
+
+generators:
+  - id: test_cases
+    title: "Тест-кейсы"
+    description: "Структурированные тест-кейсы по требованию."
+    prompt_file: test_cases.md
+    temperature: 0.4
+    docs_query_field: requirement
+    inputs:
+      - name: requirement
+        label: "Требование / описание функционала"
+        type: textarea
+        required: true
+      - name: format
+        label: "Формат вывода"
+        type: text
+        default: "таблица: ID | приоритет | предусловие | шаги | ожидаемый результат"
+      - name: depth
+        label: "Глубина"
+        type: select
+        default: "обычная"
+        options: ["обычная", "только позитивные", "с негативными и граничными", "исчерпывающе"]
+
+  - id: test_data
+    title: "Тестовые данные"
+    description: "Наборы данных: валидные, невалидные, граничные."
+    prompt_file: test_data.md
+    temperature: 0.5
+    inputs:
+      - name: spec
+        label: "Описание полей / структуры данных"
+        type: textarea
+        required: true
+      - name: count
+        label: "Сколько примеров на категорию"
+        type: text
+        default: "5"
+
+  - id: checklist
+    title: "Чек-лист"
+    description: "Чек-лист проверок по фиче."
+    prompt_file: checklist.md
+    temperature: 0.4
+    inputs:
+      - name: feature
+        label: "Фича / экран / процесс"
+        type: textarea
+        required: true
+
+  - id: bug_report
+    title: "Баг-репорт"
+    description: "Структурирует сырой баг, ничего не выдумывая."
+    prompt_file: bug_report.md
+    temperature: 0.3
+    use_docs: false
+    inputs:
+      - name: raw
+        label: "Сырой баг (текст, лог, описание)"
+        type: textarea
+        required: true
+
+  - id: doc_review
+    title: "Анализ документации"
+    description: "Ревью коллекции документов: противоречия, полнота, однозначность, тестируемость, терминология, стыковка с остальным продуктом."
+    type: doc_analysis
+    use_docs: false

@@ -1,27 +1,19 @@
 """Тесты пяти улучшений RAG: анти-injection, обогащение чанков,
 детектор противоречий, сводки коллекций, автоподбор настроек."""
 
-import time
 
 import pytest
-import yaml
 
 from backend.app.core.constants import DEFAULT_SYSTEM_PROMPT
-from backend.app.core.settings import AppConfig, AppPaths, Secrets
+from backend.app.core.settings import AppConfig, AppPaths
 from backend.app.models.db import Database
-from backend.app.services.autotune import AutotuneService, score_of
-from backend.app.services.chat import ANALYSIS_SYSTEM_PROMPT, ChatService
+from backend.app.services.chat import ANALYSIS_SYSTEM_PROMPT
 from backend.app.services.chunking import ChunkService
 from backend.app.services.documents import DocumentService
-from backend.app.services.eval import EvalService
 from backend.app.services.fakes import FakeEmbedder, FakeLLM
-from backend.app.services.history import HistoryService
 from backend.app.services.ingestion import IngestionService
 from backend.app.services.lexical import LexicalIndex
 from backend.app.services.loaders.registry import LoaderRegistry
-from backend.app.services.search import SearchService
-from backend.app.services.settings_service import SettingsService
-from backend.app.services.trace import TraceService
 from backend.app.services.vector_store import VectorStore
 from tests.test_ingestion import wait_for_task
 
@@ -158,72 +150,3 @@ def test_collection_summary_created_and_searchable(env):
                       if d["source_type"] == "overview"]
     assert len(overview_after) == 1
     assert task["status"] == "done"
-
-
-# ── 5. автоподбор настроек ───────────────────────────────────────────
-
-
-def make_autotune_env(env, tmp_path):
-    settings = SettingsService(env["paths"], Secrets(_env_file=None), env["db"])
-    settings._config = env["config"]  # общий конфиг с ingestion
-    search = SearchService(
-        db=env["db"], vector_store=env["store"], lexical=LexicalIndex(env["db"]),
-        get_config=lambda: env["config"], get_embedder=lambda: env["embedder"],
-        get_reranker=lambda: None,
-    )
-    chat = ChatService(
-        search=search, trace_service=TraceService(env["db"]),
-        history=HistoryService(env["db"]),
-        get_llm=lambda: env["llm"], get_config=lambda: env["config"],
-    )
-    datasets = tmp_path / "eval-data"
-    datasets.mkdir()
-    (datasets / "mini.yaml").write_text(yaml.safe_dump({"cases": [
-        {"id": "1", "question": "Кто зажигает лампу на закате?",
-         "expected_keywords": ["Лука"]},
-        {"id": "2", "question": "Какова масса Юпитера?", "must_refuse": True},
-    ]}, allow_unicode=True), encoding="utf-8")
-    eval_service = EvalService(
-        chat=chat, search=search, db=env["db"],
-        get_config=lambda: env["config"], datasets_dir=datasets,
-    )
-    return AutotuneService(
-        settings_service=settings, ingestion=env["ingestion"],
-        eval_service=eval_service, db=env["db"],
-        search_space=[
-            ("top_k", "retrieval", [3, 8]),
-            ("chunk_size", "chunking", [300]),  # проверяет ветку с переиндексацией
-        ],
-    )
-
-
-def test_autotune_loop_runs_experiments_and_keeps_valid_profile(env, tmp_path):
-    ingest(env, "маяк.md", "Смотритель Лука зажигает лампу на закате.")
-    autotune = make_autotune_env(env, tmp_path)
-
-    task_id = autotune.start("mini", None, max_experiments=4)
-    deadline = time.time() + 60
-    while time.time() < deadline:
-        progress = autotune.progress(task_id)
-        if progress["status"] in ("done", "error"):
-            break
-        time.sleep(0.2)
-
-    assert progress["status"] == "done", progress
-    assert progress["baseline_score"] is not None
-    assert progress["best_score"] >= progress["baseline_score"]
-    # Эксперименты записаны с решениями keep/discard
-    assert progress["experiments"]
-    assert all(e["score"] is not None or e["error"] for e in progress["experiments"])
-    # Итоговый профиль валиден и сохранён
-    assert progress["best_config"]["retrieval"]["top_k"] in (3, 5, 8)
-    # История прогонов легла в eval_runs (базовый + эксперименты)
-    assert len(env["db"].list_eval_runs()) >= 2
-
-
-def test_score_function_prefers_passed_rate():
-    low = score_of({"passed_rate": 0.5, "retrieval_hit_rate": 1.0,
-                    "keyword_coverage_avg": 1.0})
-    high = score_of({"passed_rate": 0.9, "retrieval_hit_rate": 0.5,
-                     "keyword_coverage_avg": 0.5})
-    assert high > low

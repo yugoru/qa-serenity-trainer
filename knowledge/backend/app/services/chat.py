@@ -9,7 +9,7 @@
 4. Системный промпт (редактируемый) + вопрос → LLM, ответ стримится.
 5. Citations: ссылки [n] из ответа связываются с конкретными чанками.
 6. Опционально — параллельный ответ БЕЗ контекста («Сравнить без RAG»):
-   главный «вау-момент» урока — видно, что даёт RAG по сравнению
+   видно, что даёт RAG по сравнению
    с голой моделью.
 
 Метод ask() — асинхронный генератор событий. События (для SSE):
@@ -144,7 +144,7 @@ class ChatService:
         llm = self.get_llm()
 
         # ── Режим «без RAG»: вопрос уходит модели напрямую, без поиска ──
-        # Учебный режим: наглядно показывает, что модель отвечает
+        # Режим сравнения: показывает, что модель отвечает
         # «из головы» — сравните с ответом по документам
         if no_rag:
             async for event in self._answer_without_rag(
@@ -240,6 +240,7 @@ class ChatService:
             answer = "".join(answer_parts).strip()
             trace.end_stage(answer_chars=len(answer))
             trace.answer = answer
+            usage = self.traces.annotate_usage(usage)
             trace.usage = usage
 
             # ── 6. Citations: [n] из ответа → чанки ──────────────────
@@ -389,6 +390,7 @@ class ChatService:
             answer = "".join(answer_parts).strip()
             trace.end_stage(answer_chars=len(answer))
             trace.answer = answer
+            usage = self.traces.annotate_usage(usage)
             trace.usage = usage
 
             citations = extract_citations(answer, used_hits)
@@ -415,7 +417,8 @@ class ChatService:
         """Строка chunks из SQLite → карточка-хит (как в поиске)."""
         return {
             "chunk_id": row["id"], "doc_id": row["doc_id"],
-            "filename": row["filename"], "collection": row["collection"],
+            "filename": row["filename"], "source_path": row["filename"],
+            "collection": row["collection"],
             "source_type": row["doc_source_type"], "page": row["page"],
             "heading_path": row["heading_path"], "issue_key": row["issue_key"],
             "path": row["path"], "text": row["text"],
@@ -494,6 +497,7 @@ class ChatService:
             answer = "".join(answer_parts).strip()
             trace.end_stage(answer_chars=len(answer))
             trace.answer = answer
+            usage = self.traces.annotate_usage(usage)
             trace.usage = usage
 
             yield {"type": "citations", "citations": []}

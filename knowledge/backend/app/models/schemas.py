@@ -24,11 +24,17 @@ class ErrorBody(BaseModel):
 
 
 class UsageInfo(BaseModel):
-    """Расход токенов на запрос к LLM."""
+    """Расход токенов и стоимость запроса к LLM."""
 
     prompt_tokens: int = 0
     completion_tokens: int = 0
+    total_tokens: int | None = None
     estimated: bool = False  # True, если провайдер не вернул usage и это оценка
+    provider: str | None = None
+    model: str | None = None
+    # Стоимость по таблице цен (config/prices.yaml); None - модели нет в таблице
+    cost_usd: float | None = None
+    currency: str | None = None
 
 
 # ──────────────────────────────────────────────────────────────────────
@@ -168,6 +174,7 @@ class ChunkHit(BaseModel):
     chunk_id: str
     doc_id: str
     filename: str
+    source_path: str | None = None  # путь документа относительно каталога загрузки
     collection: str
     source_type: str
     page: int | None = None
@@ -223,6 +230,8 @@ class AskResponse(BaseModel):
     trace_id: str
     usage: UsageInfo
     cached: bool = False  # ответ взят из семантического кэша
+    # Ответ - ровно фраза отказа ("Ответ в документах не найден")
+    refused: bool = False
 
 
 # ──────────────────────────────────────────────────────────────────────
@@ -290,11 +299,10 @@ class EvalCase(BaseModel):
 
 
 class EvalRunRequest(BaseModel):
-    dataset: str | None = None  # имя встроенного датасета из examples/eval
+    dataset: str | None = None  # имя набора из каталога EVAL_DIR (по умолчанию eval/)
     cases: list[EvalCase] | None = None  # либо кейсы напрямую (загруженный файл)
     dataset_name: str | None = None  # имя для загруженного датасета
     collection: str | None = None
-    use_llm_judge: bool = False
 
 
 class EvalRowResult(BaseModel):
@@ -304,9 +312,12 @@ class EvalRowResult(BaseModel):
     retrieval_hit: bool | None = None  # None для must_refuse-кейсов
     keyword_coverage: float | None = None
     refused_correctly: bool | None = None  # None для обычных кейсов
-    groundedness: float | None = None  # LLM-as-judge, если включён
     latency_ms: float = 0
     passed: bool = False
+    trace_id: str | None = None
+    prompt_tokens: int = 0
+    completion_tokens: int = 0
+    cost_usd: float | None = None
 
 
 class EvalSummary(BaseModel):
@@ -316,6 +327,11 @@ class EvalSummary(BaseModel):
     refusal_accuracy: float | None = None
     passed_rate: float = 0
     avg_latency_ms: float = 0
+    total_prompt_tokens: int = 0
+    total_completion_tokens: int = 0
+    total_cost_usd: float | None = None
+    avg_cost_usd: float | None = None
+    cost_complete: bool = True
 
 
 class EvalReport(BaseModel):

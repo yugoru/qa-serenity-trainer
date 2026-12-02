@@ -1,4 +1,4 @@
-"""💬 Чат — вопросы к документам: стриминг, источники, сравнение с ответом без RAG."""
+"""Ответ ассистента: вопросы к документам, источники, сравнение с ответом без RAG."""
 
 import streamlit as st
 
@@ -6,7 +6,7 @@ from api_client import APIError
 from components.common import get_client, show_error, stale_index_banner
 from components.icons import page_header
 
-page_header("chat", "Чат с документами")
+page_header("chat", "Ответ ассистента")
 
 client = get_client()
 stale_index_banner()
@@ -132,8 +132,8 @@ for message in messages:
                 st.caption(f"trace: `{message['trace_id']}`")
 
 if not messages:
-    st.info("Задайте вопрос по загруженным документам — например, возьмите готовый "
-            "со страницы **📋 Промпты**. Ответ придёт со ссылками на источники [1], [2].")
+    st.info("Задайте вопрос по загруженным документам. Ответ придёт со ссылками "
+            "на источники [1], [2]; полный трейс - на странице «Трейсы».")
 
 # ── ввод вопроса ─────────────────────────────────────────────────────
 

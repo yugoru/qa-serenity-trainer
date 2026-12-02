@@ -1,8 +1,7 @@
-# Eval-датасет по документам магазина «Кувшинка» (examples/shop/)
+# Eval-набор по документам магазина Serenity (product-docs/ в корне репозитория).
 #
-# Прогоняйте после индексации всех файлов shop-датасета.
-# Учебный сценарий «до/после»: прогнать → поменять chunk_size → переиндексировать →
-# прогнать ещё раз → сравнить метрики на странице «Оценка».
+# Прогоняйте после индексации всего каталога product-docs:
+#   knowledge ingest ../product-docs && knowledge eval serenity
 
 cases:
   - id: shop-1
@@ -55,5 +54,5 @@ cases:
     must_refuse: true
 
   - id: shop-refuse-2
-    question: Сколько сотрудников работает в компании «Кувшинка»?
+    question: Сколько сотрудников работает в компании Serenity?
     must_refuse: true

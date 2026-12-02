@@ -15,6 +15,8 @@ import time
 import uuid
 from typing import Any
 
+from loguru import logger
+
 from backend.app.core.constants import TRACE_MAX_RECORDS
 from backend.app.models.db import Database
 
@@ -35,8 +37,15 @@ class TraceBuilder:
         self.final_prompt: str | None = None
         self.answer: str | None = None
         self.usage: dict[str, Any] = {}
+        # Абсолютное время начала (для экспорта в OpenTelemetry) и точка
+        # отсчёта для смещений этапов
+        self.started_unix_ns = time.time_ns()
+        self._t0 = time.perf_counter()
         self._stage_started: float | None = None
         self._stage_name: str | None = None
+
+    def _offset_ms(self, moment: float) -> float:
+        return round((moment - self._t0) * 1000, 2)
 
     def start_stage(self, name: str) -> None:
         self._stage_name = name
@@ -49,6 +58,7 @@ class TraceBuilder:
         duration_ms = (time.perf_counter() - self._stage_started) * 1000
         self.stages.append(
             {"name": self._stage_name, "duration_ms": round(duration_ms, 2),
+             "start_offset_ms": self._offset_ms(self._stage_started),
              "detail": detail}
         )
         self._stage_started = None
@@ -56,9 +66,15 @@ class TraceBuilder:
 
     def add_stage(self, name: str, duration_ms: float, **detail: Any) -> None:
         """Добавить этап с уже известной длительностью (например, из поиска)."""
+        start = time.perf_counter() - duration_ms / 1000
         self.stages.append(
-            {"name": name, "duration_ms": round(duration_ms, 2), "detail": detail}
+            {"name": name, "duration_ms": round(duration_ms, 2),
+             "start_offset_ms": max(0.0, self._offset_ms(start)), "detail": detail}
         )
+
+    @property
+    def total_ms(self) -> float:
+        return round((time.perf_counter() - self._t0) * 1000, 2)
 
     def to_row(self) -> dict[str, Any]:
         return {
@@ -77,18 +93,39 @@ class TraceBuilder:
 
 
 class TraceService:
-    """Сохранение и чтение трейсов."""
+    """Сохранение и чтение трейсов.
 
-    def __init__(self, db: Database):
+    При сохранении usage дополняется провайдером, моделью и стоимостью
+    (таблица цен config/prices.yaml), а при включённом OTEL_ENABLED трейс
+    дополнительно уходит в OpenTelemetry-коллектор (services/otel.py).
+    """
+
+    def __init__(self, db: Database, get_config=None, prices=None, exporter=None):
         self.db = db
+        self.get_config = get_config  # () -> AppConfig
+        self.prices = prices          # PriceTable | None
+        self.exporter = exporter      # OTelExporter | None
 
     def create(self, kind: str, question: str | None = None,
                params: dict[str, Any] | None = None,
                session_id: str | None = None) -> TraceBuilder:
         return TraceBuilder(kind, question, params, session_id)
 
+    def annotate_usage(self, usage: dict[str, Any]) -> dict[str, Any]:
+        """usage + провайдер, модель и стоимость по таблице цен."""
+        if not usage or self.get_config is None or self.prices is None:
+            return usage
+        llm = self.get_config().llm
+        return self.prices.annotate(usage, llm.provider, llm.model)
+
     def save(self, trace: TraceBuilder) -> str:
+        trace.usage = self.annotate_usage(trace.usage)
         self.db.save_trace(trace.to_row())
+        if self.exporter is not None:
+            try:
+                self.exporter.export(trace, self.get_config() if self.get_config else None)
+            except Exception as exc:  # экспорт не должен ломать запрос
+                logger.warning("OTel-экспорт трейса не удался: {}", exc)
         # Ретеншн: трейсы содержат полные промпты и куски документов,
         # бесконечно копить их не нужно
         self.db.prune_traces(TRACE_MAX_RECORDS)

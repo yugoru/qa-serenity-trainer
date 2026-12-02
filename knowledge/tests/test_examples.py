@@ -35,8 +35,8 @@ def client(tmp_path):
         config_dir=config_dir,
     )
     container = ServiceContainer(paths=paths, secrets=Secrets(_env_file=None))
-    # Встроенные датасеты читаем из настоящего examples/eval
-    container.eval.datasets_dir = ROOT / "examples" / "eval"
+    # Встроенные наборы читаем из настоящего каталога eval/
+    container.eval.datasets_dir = ROOT / "eval"
     app = create_app(container)
     with TestClient(app) as test_client:
         yield test_client
@@ -66,23 +66,12 @@ def index_all(client: TestClient) -> None:
     raise TimeoutError
 
 
-def test_poem_dataset_retrieval(client):
-    """Поэма: retrieval находит чанки с ответами на все вопросы датасета."""
-    upload(client, ROOT / "examples" / "poem" / "poem.md")
-    index_all(client)
-
-    report = client.post("/api/eval/run", json={"dataset": "poem"}).json()
-    assert report["summary"]["total"] == 12
-    # Все вопросы с ответами должны находить нужные чанки
-    assert report["summary"]["retrieval_hit_rate"] == 1.0, [
-        r for r in report["rows"] if r["retrieval_hit"] is False
-    ]
+PRODUCT_DOCS = ROOT.parent / "product-docs"
 
 
-def test_shop_dataset_retrieval(client):
-    """Shop: retrieval находит чанки с ответами по всем типам документов."""
-    shop_dir = ROOT / "examples" / "shop"
-    for path in sorted(shop_dir.rglob("*")):
+def test_serenity_dataset_retrieval(client):
+    """Serenity: retrieval находит чанки с ответами по всем типам документов."""
+    for path in sorted(PRODUCT_DOCS.rglob("*")):
         if path.is_file():
             upload(client, path)
     index_all(client)
@@ -91,19 +80,22 @@ def test_shop_dataset_retrieval(client):
     source_types = {d["source_type"] for d in client.get("/api/documents").json()}
     assert {"generic", "api", "jira", "confluence"} <= source_types
 
-    report = client.post("/api/eval/run", json={"dataset": "shop"}).json()
+    report = client.post("/api/eval/run", json={"dataset": "serenity"}).json()
     hit_rate = report["summary"]["retrieval_hit_rate"]
     assert hit_rate >= 0.8, [
         r for r in report["rows"] if r["retrieval_hit"] is False
     ]
+    # Сводка расхода: fake-провайдер бесплатный, токены посчитаны
+    assert report["summary"]["total_prompt_tokens"] > 0
+    assert report["summary"]["total_cost_usd"] == 0
+    assert all(r["trace_id"] for r in report["rows"])
 
 
-def test_scan_pdf_has_no_text_layer():
-    """«Скан» поэмы — честный скан: PyMuPDF не видит в нём текста."""
-    import fitz
+def test_eval_template_is_valid():
+    """Шаблон набора разбирается тем же парсером, что и наборы в EVAL_DIR."""
+    from backend.app.services.eval import parse_dataset
 
-    scan_path = ROOT / "examples" / "poem" / "scan" / "poem_scan.pdf"
-    with fitz.open(str(scan_path)) as pdf:
-        extracted = "".join(page.get_text() for page in pdf)
-        assert pdf.page_count >= 5
-    assert not extracted.strip()
+    for name in ("template.yaml", "serenity.yaml"):
+        path = ROOT / "eval" / name
+        cases = parse_dataset(path.read_text(encoding="utf-8"), path.name)
+        assert cases and all(c["question"] for c in cases)
