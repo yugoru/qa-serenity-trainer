@@ -1,7 +1,9 @@
 name: serenity-trainer
 
 x-shop: &shop
-  build: .
+  build:
+    context: ..
+    dockerfile: trainer/Dockerfile
   image: serenity-trainer:local
   restart: unless-stopped
   depends_on:
@@ -42,6 +44,7 @@ services:
       DATABASE_URL: postgresql+psycopg://serenity:serenity@db:5432/serenity
       SHOP_BUGS: "off"
       SHOP_DB_SCHEMA: shop_ref
+      TRAINER: "0"
       INSTRUCTOR_KEY: ${INSTRUCTOR_KEY:-}
     ports:
       - "${SHOP_REF_PORT:-8081}:8080"

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import re
 import uuid
 
 import pytest
@@ -52,3 +53,20 @@ def test_cart_and_guest_order():
     order = r.json()
     assert order["status"] == "new" and order["total"] == 1799
     assert s.get(f"{BASE_URL}/orders/{order['id']}", timeout=10).json()["id"] == order["id"]
+
+
+def trainer_enabled() -> bool:
+    return requests.get(BASE_URL + "/trainer/api/tasks", timeout=10).status_code == 200
+
+
+def test_trainer_tasks_and_docs():
+    if not trainer_enabled():
+        pytest.skip("trainer is disabled on this instance (TRAINER=0)")
+    for lang in ("ru", "en"):
+        tasks = requests.get(BASE_URL + "/trainer/api/tasks", params={"lang": lang}, timeout=10).json()["tasks"]
+        assert [t["id"] for t in tasks] == ["bughunt", "contract", "requirements", "triage", "knowledge", "robustness"]
+    assert requests.get(BASE_URL + "/trainer", timeout=10).status_code == 200
+    assert requests.get(BASE_URL + "/docs", timeout=10).status_code == 200
+    spec_en = requests.get(BASE_URL + "/trainer/openapi.json", params={"lang": "en"}, timeout=10).text
+    assert not re.search("[а-яА-Я]", spec_en), "untranslated text in /docs/en"
+    assert requests.get(BASE_URL + "/trainer/api/tasks/knowledge/questions", timeout=10).status_code == 200
