@@ -1,0 +1,1130 @@
+openapi: 3.0.3
+info:
+  title: API интернет-магазина Serenity
+  version: "2.9.1"
+  description: >
+    Публичное API магазина товаров для дома и дачи Serenity.
+    Версии соответствуют релизам продукта (см. release_notes.md).
+
+
+    Доступ. Покупатель с учётной записью передаёт токен из POST /auth/login
+    в заголовке "Authorization: Bearer <token>". Гость (BR-23) работает
+    без учётной записи: клиент сам генерирует идентификатор анонимной сессии
+    (8-64 символа: латиница, цифры, дефис; например UUID) и передаёт его
+    в заголовке X-Session-Id. К сессии привязаны анонимная корзина и гостевые
+    заказы. Если передан токен, X-Session-Id игнорируется (кроме POST /auth/login,
+    где он нужен для объединения корзин по BR-5).
+
+
+    Ошибки. Все ошибки возвращаются в едином формате Error
+    ({"error": {"code": ..., "message": ...}}). Текст message - на русском
+    по умолчанию и на английском, если в запросе передан заголовок
+    "Accept-Language: en" (BR-26). Поле code от языка не зависит.
+
+
+    Деньги - в рублях, числа с двумя знаками после запятой.
+servers:
+  - url: http://localhost:8080
+    description: Локальный стенд
+tags:
+  - name: auth
+  - name: profile
+  - name: catalog
+  - name: cart
+  - name: delivery
+  - name: orders
+  - name: payments
+paths:
+  /auth/register:
+    parameters:
+      - $ref: "#/components/parameters/AcceptLanguage"
+    post:
+      tags: [auth]
+      summary: Регистрация по электронной почте (BR-1, BR-2, BR-3)
+      description: >
+        Создаёт неподтверждённую учётную запись и отправляет письмо со ссылкой
+        подтверждения. Подтвердить запись нужно в течение 24 часов, иначе она
+        удаляется (BR-3).
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email:
+                  type: string
+                password:
+                  type: string
+                  description: Минимум 8 символов, хотя бы одна цифра и буква (BR-2). Не длиннее 128 символов.
+                phone:
+                  type: string
+                  description: Необязательно (BR-1)
+      responses:
+        "201":
+          description: Учётная запись создана, письмо с подтверждением отправлено
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Account"
+        "409":
+          description: Почта уже зарегистрирована (EMAIL_TAKEN)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /auth/confirm:
+    parameters:
+      - $ref: "#/components/parameters/AcceptLanguage"
+    post:
+      tags: [auth]
+      summary: Подтверждение учётной записи по токену из письма (BR-3)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token]
+              properties:
+                token:
+                  type: string
+      responses:
+        "200":
+          description: Учётная запись подтверждена
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Account"
+        "400":
+          description: Токен неизвестен или истёк (CONFIRMATION_INVALID)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /auth/login:
+    parameters:
+      - $ref: "#/components/parameters/AcceptLanguage"
+    post:
+      tags: [auth]
+      summary: Вход. После 5 неудачных попыток - блокировка на 15 минут (BR-4)
+      description: >
+        Если передан X-Session-Id, анонимная корзина этой сессии объединяется
+        с сохранённой корзиной пользователя (BR-5).
+      security: []
+      parameters:
+        - name: X-Session-Id
+          in: header
+          required: false
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email:
+                  type: string
+                password:
+                  type: string
+      responses:
+        "200":
+          description: Токен доступа
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [access_token, token_type]
+                properties:
+                  access_token:
+                    type: string
+                  token_type:
+                    type: string
+                    enum: [bearer]
+        "401":
+          description: Неверная почта или пароль (INVALID_CREDENTIALS)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: Учётная запись не подтверждена (ACCOUNT_NOT_CONFIRMED)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "423":
+          description: Учётная запись временно заблокирована (ACCOUNT_LOCKED, BR-4)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /me:
+    parameters:
+      - $ref: "#/components/parameters/AcceptLanguage"
+    get:
+      tags: [profile]
+      summary: Профиль покупателя (BR-1, BR-21)
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Профиль
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Profile"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    patch:
+      tags: [profile]
+      summary: Изменить телефон и согласие на push-уведомления (BR-1, BR-21)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                phone:
+                  type: string
+                  nullable: true
+                push_notifications:
+                  type: boolean
+      responses:
+        "200":
+          description: Обновлённый профиль
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Profile"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /me/loyalty:
+    parameters:
+      - $ref: "#/components/parameters/AcceptLanguage"
+    get:
+      tags: [profile]
+      summary: Баланс и история баллов лояльности (BR-19, BR-20, SHOP-131)
+      description: >
+        Баллы начисляются после оплаты заказа: 1 балл за каждые полные 100 рублей
+        суммы товаров (BR-19). При отмене заказа начисленные баллы снимаются,
+        потраченные возвращаются; баланс может уйти в минус (SHOP-109).
+        Гостям баллы не начисляются.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Баллы
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Loyalty"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /catalog/products:
+    parameters:
+      - $ref: "#/components/parameters/AcceptLanguage"
+    get:
+      tags: [catalog]
+      summary: Список товаров каталога. Остатки обновляются раз в 5 минут (BR-22)
+      description: По 20 товаров на странице. Запрос из одних пробелов возвращает весь каталог (SHOP-119).
+      security: []
+      parameters:
+        - name: query
+          in: query
+          schema:
+            type: string
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+      responses:
+        "200":
+          description: Страница каталога
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Product"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /catalog/products/{product_id}:
+    parameters:
+      - $ref: "#/components/parameters/AcceptLanguage"
+    get:
+      tags: [catalog]
+      summary: Карточка товара с отзывами (BR-17, BR-18)
+      security: []
+      parameters:
+        - name: product_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Товар
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProductCard"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /cart:
+    parameters:
+      - $ref: "#/components/parameters/AcceptLanguage"
+    get:
+      tags: [cart]
+      summary: Содержимое корзины (анонимной или пользовательской, BR-5)
+      security:
+        - bearerAuth: []
+        - sessionId: []
+      responses:
+        "200":
+          description: Корзина
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Cart"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /cart/items:
+    parameters:
+      - $ref: "#/components/parameters/AcceptLanguage"
+    post:
+      tags: [cart]
+      summary: Добавить товар в корзину
+      description: >
+        Если товар уже есть в корзине, количество увеличивается.
+        Суммарное количество не может превышать остаток на складе (BR-22).
+      security:
+        - bearerAuth: []
+        - sessionId: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [product_id, quantity]
+              properties:
+                product_id:
+                  type: string
+                quantity:
+                  type: integer
+                  minimum: 1
+                  maximum: 99
+      responses:
+        "200":
+          description: Обновлённая корзина
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Cart"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: Товара нет на складе (OUT_OF_STOCK, BR-22)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /cart/items/{item_id}:
+    parameters:
+      - $ref: "#/components/parameters/AcceptLanguage"
+    delete:
+      tags: [cart]
+      summary: Убрать позицию из корзины
+      security:
+        - bearerAuth: []
+        - sessionId: []
+      parameters:
+        - name: item_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Позиция удалена
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /cart/promo:
+    parameters:
+      - $ref: "#/components/parameters/AcceptLanguage"
+    post:
+      tags: [cart]
+      summary: Применить промокод (правила - BR-12 и BR-24, см. конфликт SHOP-121)
+      description: >
+        Активен только один промокод: новый заменяет прежний. Если промокод
+        неприменим ни к одной позиции корзины, возвращается 422
+        PROMO_NOT_APPLICABLE (SHOP-102).
+      security:
+        - bearerAuth: []
+        - sessionId: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code]
+              properties:
+                code:
+                  type: string
+      responses:
+        "200":
+          description: Корзина с пересчитанной суммой
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Cart"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "422":
+          description: >
+            Промокод недействителен (PROMO_INVALID) или не применим
+            (PROMO_NOT_APPLICABLE); ошибка валидации (VALIDATION_ERROR)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /delivery/options:
+    parameters:
+      - $ref: "#/components/parameters/AcceptLanguage"
+    get:
+      tags: [delivery]
+      summary: Доступные способы доставки и их стоимость (BR-7, BR-8)
+      description: >
+        Без авторизации и сессии возвращает базовые тарифы. С токеном или
+        X-Session-Id цены и состав опций считаются для текущей корзины:
+        стандартная доставка бесплатна при сумме товаров (после скидок)
+        от 3000 рублей включительно (BR-7); ускоренная доставка стоит 499 рублей
+        и не предлагается, если в корзине есть товар с флагом bulky (BR-8, SHOP-113).
+      security:
+        - bearerAuth: []
+        - sessionId: []
+        - {}
+      responses:
+        "200":
+          description: Список опций
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/DeliveryOption"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /orders:
+    parameters:
+      - $ref: "#/components/parameters/AcceptLanguage"
+    post:
+      tags: [orders]
+      summary: Оформить заказ. Минимальная сумма 700 ₽ (BR-6); гостевой заказ с 2.9 (BR-23)
+      description: >
+        Заказ оформляется из текущей корзины; после оформления корзина очищается,
+        товар списывается со склада. Гость (только X-Session-Id) обязан передать
+        email, name и delivery_address; баллы лояльности гостю недоступны.
+        Покупатель с учётной записью передаёт delivery_address, почта берётся
+        из учётной записи.
+      security:
+        - bearerAuth: []
+        - sessionId: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OrderCreate"
+      responses:
+        "201":
+          description: Заказ создан
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Order"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          description: Товара не хватает на складе (OUT_OF_STOCK, BR-22)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: >
+            Ошибка валидации (VALIDATION_ERROR), пустая корзина (CART_EMPTY),
+            сумма меньше минимальной (MIN_ORDER_AMOUNT, BR-6), ускоренная доставка
+            недоступна (EXPRESS_NOT_AVAILABLE, BR-8), баллы недоступны гостю
+            (LOYALTY_NOT_AVAILABLE), превышен лимит 30% (LOYALTY_LIMIT_EXCEEDED, BR-20),
+            не хватает баллов (INSUFFICIENT_POINTS)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    get:
+      tags: [orders]
+      summary: Мои заказы, новые сначала (SHOP-127)
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Заказы текущего покупателя
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Order"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /orders/{order_id}:
+    parameters:
+      - $ref: "#/components/parameters/AcceptLanguage"
+      - $ref: "#/components/parameters/OrderId"
+    get:
+      tags: [orders]
+      summary: Статус заказа (уведомления о смене статуса - BR-21)
+      description: Покупатель видит только свои заказы; гость - заказы своей сессии.
+      security:
+        - bearerAuth: []
+        - sessionId: []
+      responses:
+        "200":
+          description: Заказ
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Order"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /orders/{order_id}/cancel:
+    parameters:
+      - $ref: "#/components/parameters/AcceptLanguage"
+      - $ref: "#/components/parameters/OrderId"
+    post:
+      tags: [orders]
+      summary: Отменить заказ до передачи в доставку (BR-14, возврат денег - BR-15)
+      description: >
+        Товар возвращается на склад, оплаченные платежи переводятся в статус refunded
+        (на карту - до 5 рабочих дней, СБП - до 3 рабочих дней).
+      security:
+        - bearerAuth: []
+        - sessionId: []
+      responses:
+        "200":
+          description: Заказ отменён
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Order"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: >
+            Заказ уже передан в доставку - отмена невозможна (ORDER_ALREADY_SHIPPED, BR-14)
+            или заказ уже отменён / возвращён (ORDER_NOT_CANCELLABLE)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /orders/{order_id}/returns:
+    parameters:
+      - $ref: "#/components/parameters/AcceptLanguage"
+      - $ref: "#/components/parameters/OrderId"
+    post:
+      tags: [orders]
+      summary: Оформить возврат заказа (BR-25, решение по SHOP-134)
+      description: >
+        Возврат всего заказа возможен в течение 30 дней с момента получения
+        (статус delivered). Деньги возвращаются по правилам BR-15.
+      security:
+        - bearerAuth: []
+        - sessionId: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason:
+                  type: string
+                  maxLength: 500
+      responses:
+        "201":
+          description: Возврат оформлен
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Return"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: >
+            Заказ ещё не получен (RETURN_NOT_ALLOWED) или прошло больше 30 дней
+            (RETURN_PERIOD_EXPIRED)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /payments:
+    parameters:
+      - $ref: "#/components/parameters/AcceptLanguage"
+    post:
+      tags: [payments]
+      summary: Оплатить заказ картой или СБП через шлюз "СеверПэй" (BR-9, BR-10, BR-11)
+      description: >
+        Идемпотентность (BR-11): у заказа может быть только одно списание.
+        Повторный запрос с тем же idempotency_key, а также повторная оплата
+        уже оплаченного заказа возвращают существующий платёж и не создают
+        нового списания. Если шлюз не ответил за 30 секунд, возвращается 504,
+        а заказ переходит в статус awaiting_payment_confirmation (BR-10).
+      security:
+        - bearerAuth: []
+        - sessionId: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [order_id, method]
+              properties:
+                order_id:
+                  type: string
+                method:
+                  type: string
+                  enum: [card, sbp]
+                  description: card или sbp (СБП добавлен в релизе 2.8)
+                idempotency_key:
+                  type: string
+                  minLength: 1
+                  maxLength: 64
+                  description: Ключ идемпотентности против двойного списания (BR-11, SHOP-101)
+      responses:
+        "200":
+          description: Платёж принят
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Payment"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: >
+            Заказ нельзя оплатить: отменён или возвращён (ORDER_NOT_PAYABLE),
+            предыдущая оплата ждёт подтверждения шлюза (PAYMENT_PENDING)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "504":
+          description: Шлюз не ответил за 30 секунд (PAYMENT_TIMEOUT, BR-10)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: Токен из POST /auth/login
+    sessionId:
+      type: apiKey
+      in: header
+      name: X-Session-Id
+      description: Идентификатор анонимной сессии гостя (BR-23). Генерирует клиент.
+  parameters:
+    AcceptLanguage:
+      name: Accept-Language
+      in: header
+      required: false
+      description: Язык текста ошибок - ru (по умолчанию) или en (BR-26)
+      schema:
+        type: string
+    OrderId:
+      name: order_id
+      in: path
+      required: true
+      schema:
+        type: string
+  responses:
+    Unauthorized:
+      description: Нет токена или X-Session-Id, либо токен недействителен (UNAUTHORIZED)
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    Forbidden:
+      description: Ресурс принадлежит другому покупателю (FORBIDDEN)
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    NotFound:
+      description: Не найдено (NOT_FOUND)
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    ValidationError:
+      description: Некорректные данные запроса (VALIDATION_ERROR)
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+  schemas:
+    Error:
+      type: object
+      additionalProperties: false
+      required: [error]
+      properties:
+        error:
+          type: object
+          additionalProperties: false
+          required: [code, message]
+          properties:
+            code:
+              type: string
+              enum:
+                - VALIDATION_ERROR
+                - UNAUTHORIZED
+                - FORBIDDEN
+                - NOT_FOUND
+                - INVALID_CREDENTIALS
+                - ACCOUNT_LOCKED
+                - ACCOUNT_NOT_CONFIRMED
+                - CONFIRMATION_INVALID
+                - EMAIL_TAKEN
+                - OUT_OF_STOCK
+                - CART_EMPTY
+                - MIN_ORDER_AMOUNT
+                - PROMO_INVALID
+                - PROMO_NOT_APPLICABLE
+                - EXPRESS_NOT_AVAILABLE
+                - LOYALTY_NOT_AVAILABLE
+                - LOYALTY_LIMIT_EXCEEDED
+                - INSUFFICIENT_POINTS
+                - ORDER_ALREADY_SHIPPED
+                - ORDER_NOT_CANCELLABLE
+                - ORDER_NOT_PAYABLE
+                - PAYMENT_PENDING
+                - PAYMENT_TIMEOUT
+                - RETURN_NOT_ALLOWED
+                - RETURN_PERIOD_EXPIRED
+            message:
+              type: string
+              description: Текст ошибки на языке запроса (BR-26)
+            details:
+              type: array
+              description: Для VALIDATION_ERROR - какие поля не прошли проверку
+              items:
+                type: object
+                additionalProperties: false
+                required: [field, issue]
+                properties:
+                  field:
+                    type: string
+                  issue:
+                    type: string
+    Account:
+      type: object
+      additionalProperties: false
+      required: [id, email, status]
+      properties:
+        id:
+          type: string
+        email:
+          type: string
+        phone:
+          type: string
+          nullable: true
+        status:
+          type: string
+          enum: [pending_confirmation, active]
+    Profile:
+      type: object
+      additionalProperties: false
+      required: [id, email, phone, push_notifications, loyalty_points]
+      properties:
+        id:
+          type: string
+        email:
+          type: string
+        phone:
+          type: string
+          nullable: true
+        push_notifications:
+          type: boolean
+        loyalty_points:
+          type: integer
+          description: Текущий баланс баллов (может быть отрицательным, SHOP-109)
+    Loyalty:
+      type: object
+      additionalProperties: false
+      required: [balance, transactions]
+      properties:
+        balance:
+          type: integer
+        transactions:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [delta, reason, order_id, created_at]
+            properties:
+              delta:
+                type: integer
+              reason:
+                type: string
+                enum: [earned, spent, earned_reversed, spent_returned, initial]
+              order_id:
+                type: string
+                nullable: true
+              created_at:
+                type: string
+                format: date-time
+    Product:
+      type: object
+      additionalProperties: false
+      required: [id, title, category, price, discount_price, in_stock, bulky]
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        category:
+          type: string
+        price:
+          type: number
+          description: Цена без скидки
+        discount_price:
+          type: number
+          nullable: true
+          description: Цена со скидкой; null, если скидки нет
+        in_stock:
+          type: boolean
+          description: Наличие на витрине, обновляется раз в 5 минут (BR-22)
+        bulky:
+          type: boolean
+          description: Крупногабаритный товар - ускоренная доставка недоступна (BR-8, SHOP-113)
+    ProductCard:
+      type: object
+      additionalProperties: false
+      required: [id, title, category, description, price, discount_price, in_stock, bulky, reviews]
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        category:
+          type: string
+        description:
+          type: string
+        price:
+          type: number
+        discount_price:
+          type: number
+          nullable: true
+        in_stock:
+          type: boolean
+        bulky:
+          type: boolean
+        reviews:
+          type: array
+          description: Только прошедшие модерацию отзывы (BR-18)
+          items:
+            type: object
+            additionalProperties: false
+            required: [author, rating, text, published_at]
+            properties:
+              author:
+                type: string
+              rating:
+                type: integer
+                minimum: 1
+                maximum: 5
+              text:
+                type: string
+              published_at:
+                type: string
+                format: date-time
+    CartItem:
+      type: object
+      additionalProperties: false
+      required: [id, product_id, title, quantity, price, line_total, discounted]
+      properties:
+        id:
+          type: string
+        product_id:
+          type: string
+        title:
+          type: string
+        quantity:
+          type: integer
+        price:
+          type: number
+          description: Цена за единицу с учётом скидки товара
+        line_total:
+          type: number
+        discounted:
+          type: boolean
+          description: Товар продаётся со скидкой
+    Cart:
+      type: object
+      additionalProperties: false
+      required: [items, subtotal, promo_code, promo_discount, total]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CartItem"
+        subtotal:
+          type: number
+          description: Сумма позиций до промокода
+        promo_code:
+          type: string
+          nullable: true
+        promo_discount:
+          type: number
+        total:
+          type: number
+          description: Сумма товаров после промокода, без доставки
+    DeliveryOption:
+      type: object
+      additionalProperties: false
+      required: [option, price, days]
+      properties:
+        option:
+          type: string
+          enum: [standard, express]
+        price:
+          type: number
+        days:
+          type: integer
+          description: Срок в рабочих днях
+    OrderCreate:
+      type: object
+      required: [delivery_option, delivery_address]
+      properties:
+        delivery_option:
+          type: string
+          enum: [standard, express]
+          description: standard (3 дня) или express (1 день, с релиза 2.9, BR-8)
+        delivery_address:
+          type: string
+          minLength: 5
+          maxLength: 300
+        email:
+          type: string
+          description: Обязательно для гостя (BR-23)
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: Обязательно для гостя
+        loyalty_points:
+          type: integer
+          minimum: 0
+          description: >
+            Списываемые баллы (1 балл = 1 рубль), не более 30% суммы товаров
+            после скидок, без доставки (BR-20). Только для покупателей с учётной записью.
+    OrderItem:
+      type: object
+      additionalProperties: false
+      required: [product_id, title, quantity, price, line_total, discounted]
+      properties:
+        product_id:
+          type: string
+        title:
+          type: string
+        quantity:
+          type: integer
+        price:
+          type: number
+        line_total:
+          type: number
+        discounted:
+          type: boolean
+    Payment:
+      type: object
+      additionalProperties: false
+      required: [id, order_id, method, amount, status, idempotency_key, created_at, refund_due_days]
+      properties:
+        id:
+          type: string
+        order_id:
+          type: string
+        method:
+          type: string
+          enum: [card, sbp]
+        amount:
+          type: number
+        status:
+          type: string
+          enum: [succeeded, pending, refunded]
+        idempotency_key:
+          type: string
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+        refund_due_days:
+          type: integer
+          nullable: true
+          description: Для status=refunded - срок возврата в рабочих днях (карта 5, СБП 3; BR-15)
+    Order:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - status
+        - is_guest
+        - email
+        - name
+        - delivery_address
+        - items
+        - subtotal
+        - promo_code
+        - promo_discount
+        - goods_total
+        - delivery_option
+        - delivery_price
+        - loyalty_points_spent
+        - loyalty_points_earned
+        - total
+        - payments
+        - created_at
+        - delivered_at
+      properties:
+        id:
+          type: string
+        status:
+          type: string
+          enum:
+            - new
+            - awaiting_payment_confirmation
+            - paid
+            - handed_to_delivery
+            - delivering
+            - delivered
+            - cancelled
+            - returned
+        is_guest:
+          type: boolean
+        email:
+          type: string
+          description: Почта для уведомлений (BR-21)
+        name:
+          type: string
+          nullable: true
+        delivery_address:
+          type: string
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/OrderItem"
+        subtotal:
+          type: number
+        promo_code:
+          type: string
+          nullable: true
+        promo_discount:
+          type: number
+        goods_total:
+          type: number
+          description: Сумма товаров после скидок и промокода (база для BR-6, BR-7, BR-19, BR-20)
+        delivery_option:
+          type: string
+          enum: [standard, express]
+        delivery_price:
+          type: number
+        loyalty_points_spent:
+          type: integer
+        loyalty_points_earned:
+          type: integer
+          description: Баллы, начисленные после оплаты (BR-19); для гостевого заказа всегда 0
+        total:
+          type: number
+          description: К оплате - goods_total + delivery_price - loyalty_points_spent
+        payments:
+          type: array
+          items:
+            $ref: "#/components/schemas/Payment"
+        created_at:
+          type: string
+          format: date-time
+        delivered_at:
+          type: string
+          format: date-time
+          nullable: true
+    Return:
+      type: object
+      additionalProperties: false
+      required: [id, order_id, status, refund_amount, reason, created_at]
+      properties:
+        id:
+          type: string
+        order_id:
+          type: string
+        status:
+          type: string
+          enum: [accepted]
+        refund_amount:
+          type: number
+        reason:
+          type: string
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
