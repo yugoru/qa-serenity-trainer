@@ -7,7 +7,8 @@ KNOWLEDGE_AUTOLOAD_DIR=/data/docs - если база пуста, все под�
 
 В docker compose каталог по умолчанию - product-docs/ (пример Serenity);
 для своего проекта задайте DOCS_DIR в .env. Если в базе уже есть документы,
-автозагрузка ничего не делает: дальше - knowledge ingest или UI.
+новые файлы не грузятся (дальше - knowledge ingest или UI); доиндексируются
+только документы, чью индексацию прервал перезапуск.
 """
 
 from __future__ import annotations
@@ -32,6 +33,12 @@ def autoload(container) -> str | None:
         logger.warning("KNOWLEDGE_AUTOLOAD_DIR={} не найден - автозагрузка пропущена", root)
         return None
     if container.db.counts()["documents"] > 0:
+        # База уже заполнена. Если прошлую индексацию прервал перезапуск -
+        # доиндексировать то, что осталось в статусе "uploaded"
+        pending = [d["id"] for d in container.db.list_documents() if d["status"] == "uploaded"]
+        if pending:
+            logger.info("Автозагрузка: доиндексация {} документов", len(pending))
+            return container.ingestion.start(pending)
         return None
     allowed = SUPPORTED_EXTENSIONS | CODE_EXTENSIONS
     files = [

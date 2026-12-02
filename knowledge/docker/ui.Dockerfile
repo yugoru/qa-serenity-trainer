@@ -10,18 +10,17 @@ WORKDIR /src
 COPY pyproject.toml uv.lock README.md ./
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --frozen --no-dev --no-install-project --extra ui
-COPY backend ./backend
-COPY knowledge_cli ./knowledge_cli
-RUN --mount=type=cache,target=/root/.cache/uv \
-    uv sync --frozen --no-dev --no-editable --extra ui
 
 FROM python:3.12.16-slim-bookworm
 RUN useradd --system --uid 10001 --create-home knowledge
 COPY --from=build /opt/venv /opt/venv
 WORKDIR /app
+# Код - исходниками в /app (PYTHONPATH), без установки пакета в venv
+COPY backend ./backend
+COPY knowledge_cli ./knowledge_cli
 COPY frontend ./frontend
 COPY .streamlit ./.streamlit
-ENV PATH=/opt/venv/bin:$PATH PYTHONUNBUFFERED=1
+ENV PATH=/opt/venv/bin:$PATH PYTHONPATH=/app PYTHONUNBUFFERED=1
 USER knowledge
 EXPOSE 8501 8765
 HEALTHCHECK --interval=10s --timeout=5s --start-period=30s --retries=6 \

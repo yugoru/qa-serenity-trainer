@@ -110,6 +110,7 @@ services:
       # SQLite и Chroma - в именованном томе: bind-mount на Docker Desktop
       # (macOS/Windows) ломает файловые блокировки
       - knowledge-storage:/app/storage
+      - knowledge-documents:/app/documents
       - hf-cache:/data/hf-cache
       - ${DOCS_DIR:-./product-docs}:/data/docs:ro
       - ${EVAL_DIR_HOST:-./knowledge/eval}:/data/eval:ro
@@ -133,7 +134,7 @@ services:
   knowledge-mcp:
     <<: *knowledge-ui
     profiles: [full]
-    command: ["knowledge-mcp", "--transport", "http", "--host", "0.0.0.0", "--port", "8765"]
+    command: ["python", "-m", "knowledge_cli.mcp_server", "--transport", "http", "--host", "0.0.0.0", "--port", "8765"]
     environment:
       KNOWLEDGE_URL: http://knowledge:8000
       API_AUTH_TOKEN: ${API_AUTH_TOKEN:-}
@@ -166,5 +167,6 @@ services:
 volumes:
   serenity-db:
   knowledge-storage:
+  knowledge-documents:
   hf-cache:
   ollama-models:

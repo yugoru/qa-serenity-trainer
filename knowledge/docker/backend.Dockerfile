@@ -18,11 +18,6 @@ COPY pyproject.toml uv.lock README.md ./
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --frozen --no-dev --no-install-project --extra server \
       $(for e in $KNOWLEDGE_EXTRAS; do printf -- '--extra %s ' "$e"; done)
-COPY backend ./backend
-COPY knowledge_cli ./knowledge_cli
-RUN --mount=type=cache,target=/root/.cache/uv \
-    uv sync --frozen --no-dev --no-editable --extra server \
-      $(for e in $KNOWLEDGE_EXTRAS; do printf -- '--extra %s ' "$e"; done)
 
 FROM python:3.12.16-slim-bookworm
 ARG KNOWLEDGE_EXTRAS="ml"
@@ -33,13 +28,16 @@ RUN case " $KNOWLEDGE_EXTRAS " in *" ocr "*) \
 RUN useradd --system --uid 10001 --create-home knowledge
 COPY --from=build /opt/venv /opt/venv
 WORKDIR /app
+# Код - исходниками в /app (PYTHONPATH), без установки пакета в venv
+COPY backend ./backend
+COPY knowledge_cli ./knowledge_cli
 COPY config ./config
 COPY eval ./eval
 COPY generators ./generators
 COPY docker/preload_model.py ./docker/preload_model.py
 RUN mkdir -p /app/storage /app/documents /data/hf-cache \
     && chown -R knowledge /app/storage /app/documents /data/hf-cache
-ENV PATH=/opt/venv/bin:$PATH PYTHONUNBUFFERED=1 HF_HOME=/data/hf-cache \
+ENV PATH=/opt/venv/bin:$PATH PYTHONPATH=/app PYTHONUNBUFFERED=1 HF_HOME=/data/hf-cache \
     ANONYMIZED_TELEMETRY=False
 USER knowledge
 EXPOSE 8000
