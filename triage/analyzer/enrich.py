@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 from functools import lru_cache
 from pathlib import Path
@@ -208,8 +209,33 @@ def enrich(f: Failure, spec: dict, tests_dirs: list[Path]) -> None:
     f.contracts = find_contracts(spec, f.source, f.fixture_src, f.trace, f.steps)
 
 
-def build_context(f: Failure) -> str:
-    """Пакет контекста падения - то, что уходит в модель."""
+# Бюджет пакета контекста в символах (TRIAGE_CONTEXT_CHARS). Локальные модели
+# с окном 4-8 тыс. токенов не принимают длинный промпт; при превышении
+# секции подрезаются в порядке: трейсбек, шаги, обвязка, код теста.
+CONTEXT_CHARS = int(os.getenv("TRIAGE_CONTEXT_CHARS") or 12000)
+_TRIM_ORDER = [("trace", 1500), ("steps", 1800), ("fixture_src", 1500),
+               ("system_out", 300), ("source", 1800), ("trace", 800), ("steps", 900)]
+
+
+def build_context(f: Failure, budget: int | None = None) -> str:
+    """Пакет контекста падения - то, что уходит в модель (в пределах бюджета)."""
+    budget = budget or CONTEXT_CHARS
+    text = _render_context(f)
+    if len(text) <= budget:
+        return text
+    trimmed = Failure(**{**f.__dict__, "contracts": list(f.contracts)})
+    for attr, limit in _TRIM_ORDER:
+        value = getattr(trimmed, attr)
+        if len(value) > limit:
+            setattr(trimmed, attr, value[:limit] + "\n... (обрезано)")
+        text = _render_context(trimmed)
+        if len(text) <= budget:
+            return text
+    trimmed.contracts = trimmed.contracts[:2]
+    return _render_context(trimmed)[:budget]
+
+
+def _render_context(f: Failure) -> str:
     kind = (
         "assert не сошёлся - тело теста выполнялось"
         if f.kind == "failure"

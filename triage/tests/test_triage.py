@@ -282,3 +282,14 @@ def test_failure_fingerprint_stable_across_runs():
     a = parse_allure(EXAMPLES / "java-allure-results")
     b = parse_allure(EXAMPLES / "java-allure-results")
     assert {failure_fingerprint(f) for f in a} == {failure_fingerprint(f) for f in b}
+
+
+def test_context_budget_trims_long_sections():
+    failures = parse_allure(EXAMPLES / "java-allure-results")
+    f = next(x for x in failures if x.name == "deliveryOptionsAvailable")
+    f.trace = "x" * 20000
+    f.steps = "y" * 20000
+    text = build_context(f, budget=6000)
+    assert len(text) <= 6000
+    assert "## Тест:" in text and "(обрезано)" in text
+    assert len(f.trace) == 20000  # исходное падение не меняется

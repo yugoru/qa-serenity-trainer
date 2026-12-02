@@ -144,7 +144,14 @@ class LLMClient:
         if resp.status_code >= 400:
             # Частый случай — неверный id модели: подсказываем, где чинить.
             hint = ""
-            if resp.status_code in (400, 404) and "model" in resp.text.lower():
+            low = resp.text.lower()
+            if "context length" in low or "context_length" in low or "too long" in low:
+                hint = (
+                    "\nПромпт не помещается в окно модели. Уменьшите TRIAGE_CONTEXT_CHARS "
+                    "(по умолчанию 12000), запустите с --no-enrich или увеличьте окно "
+                    "(Ollama: OLLAMA_CONTEXT_LENGTH=16384 для сервера)."
+                )
+            elif resp.status_code in (400, 404) and "model" in low:
                 hint = (
                     f"\nПохоже, модель '{model}' недоступна на {self.base_url}. "
                     "Проверьте LLM_MODEL/LLM_MODEL_HARD в .env — актуальные id "

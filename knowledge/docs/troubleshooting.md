@@ -1,28 +1,28 @@
 # Диагностика проблем
 
-Дополнение к таблице «Диагностика» в README. Формат: симптом → причина → решение.
+Дополнение к разделу "Troubleshooting" в README репозитория. Формат: симптом → причина → решение.
 
 ## Запуск
 
 **`docker compose up` падает на сборке backend.**
-Мало диска: образ с ML-стеком ~7 ГБ + кэш моделей. Освободите 15+ ГБ
+Мало диска: образ backend ~1.9 ГБ (с OCR - в разы больше) + кэш моделей. Освободите 15+ ГБ
 (`docker system prune`).
 
 **Backend долго не становится healthy при первом старте.**
 Это нормально: скачивается модель эмбеддингов `BAAI/bge-m3` (~2 ГБ)
-в volume-кэш. Смотрите прогресс: `docker compose logs -f backend`.
+в volume-кэш. Смотрите прогресс: `docker compose logs -f knowledge`.
 Последующие старты мгновенные.
 
 **Frontend открывается, но пишет «Backend недоступен».**
 Backend ещё стартует или упал: `docker compose ps`,
-`docker compose logs backend`. Без Docker — проверьте, что uvicorn
+`docker compose logs knowledge`. Без Docker — проверьте, что uvicorn
 запущен на порту 8000 и `BACKEND_URL` не переопределён.
 
 **`sqlite3.OperationalError: disk I/O error` при старте в Docker.**
 SQLite требует файловых блокировок, которых нет на bind-mount томах Docker
 Desktop (Windows/macOS). Поэтому `storage` в docker-compose.yml — именованный
-volume (`app-storage`), а не папка проекта; не меняйте его на `./storage`.
-Заглянуть в данные: `docker compose exec backend ls -la /app/storage`.
+volume (`knowledge-storage`), а не папка проекта; не меняйте его на `./storage`.
+Заглянуть в данные: `docker compose exec knowledge ls -la /app/storage`.
 Вне Docker дополнительно работает автоматический откат WAL → DELETE-журнал
 на экзотических файловых системах.
 
@@ -34,11 +34,11 @@ volume (`app-storage`), а не папка проекта; не меняйте �
 
 **Файл в статусе «ошибка».**
 Текст ошибки — в таблице документов (колонка «Ошибка») и в
-`docker compose logs backend`. Частые случаи: пустой файл, битый архив,
-формат не поддерживается, скан без `--extra parsing` вне Docker.
+`docker compose logs knowledge`. Частые случаи: пустой файл, битый архив,
+формат не поддерживается, скан без extra `ocr` (по умолчанию OCR в образ не входит).
 
 **Скан или фото не распознаётся.**
-1) Вне Docker нужны OCR-зависимости: `uv sync --extra parsing`.
+1) Нужен extra `ocr`: в Docker - `KNOWLEDGE_EXTRAS="ml ocr" docker compose build knowledge`, без Docker - `uv sync --extra server --extra ml --extra ocr`.
 2) Первое распознавание скачивает модели EasyOCR — нужен интернет (один раз).
 3) Кривой/бледный скан — попробуйте RapidOCR (Настройки → сейчас в
    `storage/settings.json`, секция `ocr.engine`) или улучшите качество скана.
@@ -50,13 +50,13 @@ overlap или модель эмбеддингов (это меняет «отп
 force-переиндексацию.
 
 **«Индекс построен моделью X, а выбрана Y».**
-Учебный момент: вектора разных моделей несовместимы. Либо верните модель X
+Вектора разных моделей несовместимы. Либо верните модель X
 в Настройках → Embeddings, либо «Переиндексировать всё».
 
 ## Поиск и ответы
 
 **Поиск находит не те чанки.**
-Откройте 🔬 Лабораторию и посмотрите все три режима: точные термины —
+Откройте страницу "Поиск" и посмотрите все три режима: точные термины —
 сильная сторона BM25, перефразировки — векторного. Затем проверьте
 chunk_size: факт, разрезанный пополам, не находится целиком.
 
@@ -68,38 +68,34 @@ chunk_size: факт, разрезанный пополам, не находит
 `qwen2.5:7b-instruct` (у неё приличный русский) или добавьте в системный
 промпт явное «Отвечай только на русском языке».
 
-**LLM-as-judge в eval всегда пустой.**
-Judge требует работающего LLM: проверьте ключ/провайдера. Ошибки judge
-не валят прогон — метрика просто остаётся пустой.
-
 ## Бэкап и перенос данных
 
-Все данные backend живут в двух местах: именованный volume `app-storage`
-(SQLite + Chroma) и папка `./documents` (загруженные файлы).
+Все данные backend живут в двух именованных томах: `knowledge-storage`
+(SQLite + Chroma) и `knowledge-documents` (загруженные файлы).
 
 Бэкап volume в архив:
 
 ```bash
-docker run --rm -v qa_rag_studio_app-storage:/data -v "$PWD:/backup" \
-  alpine tar czf /backup/app-storage-backup.tgz -C /data .
+docker run --rm -v qaguru-workbench_knowledge-storage:/data -v "$PWD:/backup" \
+  alpine tar czf /backup/knowledge-storage-backup.tgz -C /data .
 ```
 
 Восстановление на другой машине (или после `docker volume rm`):
 
 ```bash
-docker run --rm -v qa_rag_studio_app-storage:/data -v "$PWD:/backup" \
-  alpine tar xzf /backup/app-storage-backup.tgz -C /data
+docker run --rm -v qaguru-workbench_knowledge-storage:/data -v "$PWD:/backup" \
+  alpine tar xzf /backup/knowledge-storage-backup.tgz -C /data
 ```
 
-Папку `./documents` копируйте как обычные файлы. Кэш моделей (`hf-cache`)
+Том `qaguru-workbench_knowledge-documents` бэкапится той же командой. Кэш моделей (`hf-cache`)
 бэкапить не нужно — модели скачаются заново. После восстановления просто
-`docker compose up`.
+`make up`.
 
 ## Производительность
 
 **Каждый запрос в лаборатории с reranker — секунды.**
 Так и есть: CrossEncoder читает пары (запрос, чанк) на CPU. Это осознанный
-компромисс «точность за время»; для занятия включайте точечно.
+компромисс «точность за время»; включайте точечно.
 
 **Ollama отвечает минуту и дольше.**
 7B на слабом CPU — это нормально. Варианты: `ollama pull qwen2.5:3b-instruct`
