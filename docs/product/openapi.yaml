@@ -1,0 +1,288 @@
+openapi: 3.0.3
+info:
+  title: API интернет-магазина Serenity
+  version: "2.9"
+  description: >
+    Публичное API магазина товаров для дома и дачи Serenity.
+    Версии соответствуют релизам продукта (см. release_notes.md).
+paths:
+  /auth/register:
+    post:
+      summary: Регистрация по электронной почте (BR-1, BR-2, BR-3)
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email:
+                  type: string
+                password:
+                  type: string
+                  description: Минимум 8 символов, хотя бы одна цифра и буква (BR-2)
+      responses:
+        "201":
+          description: Учётная запись создана, письмо с подтверждением отправлено
+        "409":
+          description: Почта уже зарегистрирована
+  /auth/login:
+    post:
+      summary: Вход. После 5 неудачных попыток — блокировка на 15 минут (BR-4)
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email:
+                  type: string
+                password:
+                  type: string
+      responses:
+        "200":
+          description: Токен доступа
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  access_token:
+                    type: string
+        "423":
+          description: Учётная запись временно заблокирована (BR-4)
+  /catalog/products:
+    get:
+      summary: Список товаров каталога. Остатки обновляются раз в 5 минут (BR-22)
+      parameters:
+        - name: query
+          in: query
+          schema:
+            type: string
+        - name: page
+          in: query
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Страница каталога
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Product"
+  /catalog/products/{product_id}:
+    get:
+      summary: Карточка товара с отзывами (BR-17, BR-18)
+      parameters:
+        - name: product_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Товар
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Product"
+  /cart:
+    get:
+      summary: Содержимое корзины (анонимной или пользовательской, BR-5)
+      responses:
+        "200":
+          description: Корзина
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Cart"
+  /cart/items:
+    post:
+      summary: Добавить товар в корзину
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [product_id, quantity]
+              properties:
+                product_id:
+                  type: string
+                quantity:
+                  type: integer
+      responses:
+        "200":
+          description: Обновлённая корзина
+        "409":
+          description: Товара нет на складе (OUT_OF_STOCK, BR-22)
+  /cart/items/{item_id}:
+    delete:
+      summary: Убрать позицию из корзины
+      parameters:
+        - name: item_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Позиция удалена
+  /cart/promo:
+    post:
+      summary: Применить промокод (правила — BR-12 и BR-24, см. конфликт SHOP-121)
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code]
+              properties:
+                code:
+                  type: string
+      responses:
+        "200":
+          description: Корзина с пересчитанной суммой
+        "422":
+          description: Промокод недействителен или не применим
+  /orders:
+    post:
+      summary: Оформить заказ. Минимальная сумма 700 ₽ (BR-6); гостевой заказ с 2.9 (BR-23)
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [delivery_option]
+              properties:
+                delivery_option:
+                  type: string
+                  description: standard (3 дня) или express (1 день, с релиза 2.9, BR-8)
+                loyalty_points:
+                  type: integer
+                  description: Списываемые баллы, не более 30% суммы (BR-20)
+      responses:
+        "201":
+          description: Заказ создан
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Order"
+        "422":
+          description: Сумма меньше минимальной (BR-6)
+  /orders/{order_id}:
+    get:
+      summary: Статус заказа (уведомления о смене статуса — BR-21)
+      parameters:
+        - name: order_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Заказ
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Order"
+  /orders/{order_id}/cancel:
+    post:
+      summary: Отменить заказ до передачи в доставку (BR-14, возврат денег — BR-15)
+      parameters:
+        - name: order_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Заказ отменён
+        "409":
+          description: Заказ уже передан в доставку — отмена невозможна (BR-14)
+  /payments:
+    post:
+      summary: Оплатить заказ картой или СБП через шлюз «СеверПэй» (BR-9, BR-10, BR-11)
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [order_id, method]
+              properties:
+                order_id:
+                  type: string
+                method:
+                  type: string
+                  description: card или sbp (СБП добавлен в релизе 2.8)
+                idempotency_key:
+                  type: string
+                  description: Ключ идемпотентности против двойного списания (BR-11, SHOP-101)
+      responses:
+        "200":
+          description: Платёж принят
+        "504":
+          description: Шлюз не ответил за 30 секунд (BR-10)
+  /delivery/options:
+    get:
+      summary: Доступные способы доставки и их стоимость (BR-7, BR-8)
+      responses:
+        "200":
+          description: Список опций
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    option:
+                      type: string
+                    price:
+                      type: number
+                    days:
+                      type: integer
+components:
+  schemas:
+    Product:
+      type: object
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        price:
+          type: number
+        discount_price:
+          type: number
+        in_stock:
+          type: boolean
+    Cart:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              product_id:
+                type: string
+              quantity:
+                type: integer
+        total:
+          type: number
+        promo_code:
+          type: string
+    Order:
+      type: object
+      properties:
+        id:
+          type: string
+        status:
+          type: string
+        total:
+          type: number
+        delivery_option:
+          type: string
