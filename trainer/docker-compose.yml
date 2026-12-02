@@ -1,0 +1,50 @@
+name: serenity-trainer
+
+x-shop: &shop
+  build: .
+  image: serenity-trainer:local
+  restart: unless-stopped
+  depends_on:
+    db:
+      condition: service_healthy
+
+services:
+  db:
+    image: postgres:16.16-alpine
+    environment:
+      POSTGRES_USER: serenity
+      POSTGRES_PASSWORD: serenity
+      POSTGRES_DB: serenity
+    volumes:
+      - serenity-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U serenity -d serenity"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  # The shop students work with.
+  shop:
+    <<: *shop
+    environment:
+      DATABASE_URL: postgresql+psycopg://serenity:serenity@db:5432/serenity
+      SHOP_BUGS: ${SHOP_BUGS:-on}
+      SHOP_DB_SCHEMA: shop_main
+      INSTRUCTOR_KEY: ${INSTRUCTOR_KEY:-}
+    ports:
+      - "${SHOP_PORT:-8080}:8080"
+
+  # Reference build that follows the spec exactly (profile "ref", used by `make test`).
+  shop-ref:
+    <<: *shop
+    profiles: ["ref"]
+    environment:
+      DATABASE_URL: postgresql+psycopg://serenity:serenity@db:5432/serenity
+      SHOP_BUGS: "off"
+      SHOP_DB_SCHEMA: shop_ref
+      INSTRUCTOR_KEY: ${INSTRUCTOR_KEY:-}
+    ports:
+      - "${SHOP_REF_PORT:-8081}:8080"
+
+volumes:
+  serenity-db:
