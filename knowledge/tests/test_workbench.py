@@ -364,3 +364,12 @@ def test_autoload_fills_empty_base_once(container, monkeypatch, tmp_path):
     names = [d["filename"] for d in container.documents.list_documents("serenity")]
     assert names == ["pages/payments.md"]
     assert autoload(container) is None  # база не пуста - повторно не грузим
+
+
+def test_citations_accept_number_lists():
+    from backend.app.services.chat import extract_citations
+
+    hits = [{"chunk_id": f"c{i}", "doc_id": "d", "filename": "f", "text": "t", "score": 0.1}
+            for i in range(4)]
+    numbers = [c["number"] for c in extract_citations("блокировка [2, 4], см. [1][3]", hits)]
+    assert numbers == [1, 2, 3, 4]
