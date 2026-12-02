@@ -344,3 +344,23 @@ def test_scan_pdf_without_ocr_gives_hint(client):
     file = progress["files"][0]
     assert file["status"] == "error"
     assert "OCR" in file["error"]
+
+
+def test_autoload_fills_empty_base_once(container, monkeypatch, tmp_path):
+    import time
+
+    from backend.app.services.autoload import autoload
+
+    docs = tmp_path / "docs"
+    (docs / "pages").mkdir(parents=True)
+    (docs / "pages" / "payments.md").write_bytes(PAYMENTS_MD)
+    monkeypatch.setenv("KNOWLEDGE_AUTOLOAD_DIR", str(docs))
+    task_id = autoload(container)
+    assert task_id
+    for _ in range(200):
+        if container.ingestion.progress(task_id)["status"] in ("done", "error"):
+            break
+        time.sleep(0.05)
+    names = [d["filename"] for d in container.documents.list_documents("serenity")]
+    assert names == ["pages/payments.md"]
+    assert autoload(container) is None  # база не пуста - повторно не грузим

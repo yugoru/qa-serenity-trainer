@@ -32,6 +32,7 @@ from backend.app.api import (
 from backend.app.core.constants import APP_NAME, APP_VERSION
 from backend.app.core.errors import AppError
 from backend.app.core.logging import configure_logging
+from backend.app.services.autoload import autoload
 from backend.app.services.container import ServiceContainer
 
 
@@ -43,6 +44,10 @@ def create_app(container: ServiceContainer | None = None) -> FastAPI:
         configure_logging()
         app.state.container = container or ServiceContainer()
         logger.info("{} v{} запущен", APP_NAME, APP_VERSION)
+        try:
+            autoload(app.state.container)
+        except Exception:  # автозагрузка не должна мешать старту API
+            logger.exception("Автозагрузка документов не удалась")
         yield
         app.state.container.close()
 
