@@ -10,7 +10,7 @@ SHOP_PORT ?= 8080
 KNOWLEDGE_PORT ?= 8000
 SHOP_URL ?= http://localhost:$(SHOP_PORT)
 KNOWLEDGE_URL ?= http://localhost:$(KNOWLEDGE_PORT)
-OLLAMA_MODEL ?= qwen2.5:7b-instruct
+OLLAMA_MODEL ?= $(if $(filter ollama,$(LLM_PROVIDER)),$(or $(LLM_MODEL),qwen2.5:7b-instruct),qwen2.5:7b-instruct)
 REPORTS ?= reports
 ALLURE_RESULTS ?= $(REPORTS)/allure-results
 DOCS ?= product-docs
@@ -53,6 +53,12 @@ up:
 	@echo "Магазин и задания: $(SHOP_URL)/trainer   knowledge UI: http://localhost:$${KNOWLEDGE_UI_PORT:-8501}"
 
 up-local:
+	@if [ "$(LLM_PROVIDER)" != "ollama" ]; then \
+	  echo "ВНИМАНИЕ: в .env LLM_PROVIDER=$(or $(LLM_PROVIDER),<не задан>)."; \
+	  echo "  knowledge в контейнере сейчас поднимется на Ollama ($(OLLAMA_MODEL)), но triage, doctor"; \
+	  echo "  и следующий 'make up' возьмут провайдера из .env. Для постоянного офлайн-режима"; \
+	  echo "  поставьте в .env: LLM_PROVIDER=ollama и LLM_MODEL=$(OLLAMA_MODEL) (блок Ollama в .env.example)."; \
+	fi
 	LLM_PROVIDER=ollama LLM_MODEL=$(OLLAMA_MODEL) $(COMPOSE) --profile local-llm up -d --build --wait
 	@$(COMPOSE) exec ollama ollama list | grep -q "$(OLLAMA_MODEL)" || $(MAKE) pull-model
 	@echo "Магазин и задания: $(SHOP_URL)/trainer   knowledge UI: http://localhost:$${KNOWLEDGE_UI_PORT:-8501}"
@@ -92,7 +98,11 @@ report:
 	allure serve $(ALLURE_RESULTS)
 
 lint-allure:
-	$(PYTHON) allure-styleguide/allure-ru/scripts/lint_allure.py $(ALLURE_RESULTS)
+	@if [ -d "$(ALLURE_RESULTS)" ]; then \
+	  $(PYTHON) allure-styleguide/allure-ru/scripts/lint_allure.py $(ALLURE_RESULTS) || exit $$?; \
+	else \
+	  echo "$(ALLURE_RESULTS) нет - проверяю только исходники tests/ (отчёт появится после make test)"; \
+	fi
 	$(PYTHON) allure-styleguide/allure-ru/scripts/lint_allure.py --src tests
 
 triage:

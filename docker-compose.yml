@@ -154,6 +154,10 @@ services:
     image: ollama/ollama:0.40.17
     profiles: [local-llm, full]
     restart: unless-stopped
+    environment:
+      # Окно контекста. У Ollama по умолчанию оно маленькое (2048 токенов), и
+      # промпты ассистента, генераторов и триажа молча обрезаются
+      OLLAMA_CONTEXT_LENGTH: ${OLLAMA_CONTEXT_LENGTH:-16384}
     ports:
       - "${OLLAMA_PORT:-11434}:11434"
     volumes:

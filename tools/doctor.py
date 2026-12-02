@@ -262,7 +262,8 @@ def check_llm(report: Report, env: dict[str, str]) -> None:
     key = env.get("LLM_API_KEY") or (env.get(key_env, "") if key_env else "")
     if key_env and not key and provider != "custom":
         report.add(FAIL, f"LLM {provider}", f"ключ {key_env} не задан",
-                   f"впишите {key_env} в .env (ключ хранится только там)")
+                   f"впишите {key_env} в .env (ключ хранится только там) или работайте "
+                   "без ключа: LLM_PROVIDER=ollama в .env и make up-local")
         return
     if not base_url:
         report.add(FAIL, f"LLM {provider}", "LLM_BASE_URL не задан")
@@ -329,6 +330,9 @@ def main() -> int:
     print("  подробнее: tools/models.md")
     if report.failed:
         print("\nЕсть ошибки (FAIL) - исправьте их перед `make up`.")
+        if any(i["check"].startswith("LLM") and i["status"] == FAIL for i in report.items):
+            print("Без облачного ключа: LLM_PROVIDER=ollama в .env и `make up-local` "
+                  "(локальная модель в контейнере, ключи не нужны).")
     return 1 if report.failed else 0
 
 
