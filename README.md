@@ -160,7 +160,7 @@ Serenity - интернет-магазин товаров для дома и д�
 
 ```bash
 curl -X POST localhost:8080/trainer/token -H 'Content-Type: application/json' -d '{"nickname": "anna"}'
-python trainer/client/serenity_trainer.py token anna      # клиент командной строки
+uv run --no-project --with httpx python trainer/client/serenity_trainer.py token anna   # клиент командной строки
 ```
 
 Дальше все отправки идут с заголовком `X-Trainer-Token`; прогресс хранится локально
@@ -315,7 +315,7 @@ claude mcp add --transport http workbench-knowledge http://localhost:8765/mcp
 | Инциденты | общий `incident` у падений одной причины в `verdicts.json` |
 | Кэш | повторное падение (тот же отпечаток) в модель не отправляется |
 | Сравнение | `triage compare old new` - новые / починилось / повторяются |
-| Трекер | `--file-issues`: Jira, любой HTTP endpoint, тренажёр; по умолчанию - только `issues.json` |
+| Трекер | `--file-issues`: тренажёр (`TRACKER=serenity` + `TRAINER_TOKEN`, черновики видны на `/trainer`), Jira, любой HTTP endpoint; по умолчанию - только `issues.json` |
 
 ```bash
 make triage                                       # по reports/allure-results
@@ -435,7 +435,7 @@ Serenity - только пример по умолчанию. Для своег�
 # вариант 1: автозагрузка в пустую базу при старте
 echo "DOCS_DIR=/path/to/your/docs" >> .env
 echo "KNOWLEDGE_COLLECTION=my-project" >> .env
-docker compose --profile core down && docker volume rm qaguru-workbench_knowledge-storage qaguru-workbench_knowledge-documents
+make down && docker volume rm qaguru-workbench_knowledge-storage qaguru-workbench_knowledge-documents
 make up
 
 # вариант 2: загрузка в работающий стенд
@@ -501,7 +501,7 @@ triage на фейковой модели без сети и ключей, ли�
 | "API-ключ для провайдера ... не задан" | нет ключа в `.env` | впишите ключ, `docker compose --profile core up -d knowledge` |
 | "Ollama недоступен" | профиль `local-llm` не поднят или нативный Ollama на другом адресе | `make up-local` или `OLLAMA_URL` в `.env` |
 | "Модель ... не найдена" (Ollama) | модель не скачана | `bash tools/pull-model.sh <модель>` |
-| В UI одна модель, а в `.env` другая | выбор в "Настройки LLM" сохраняется и важнее `.env` | поменяйте в UI или удалите `storage/settings.json` в томе |
+| В UI одна модель, а в `.env` другая | выбор в "Настройки LLM" сохраняется и важнее `.env` | поменяйте в UI или сбросьте сохранённые настройки: `docker compose exec knowledge rm /app/storage/settings.json && docker compose restart knowledge` |
 | triage: "Промпт не помещается в окно модели" | маленькое окно контекста локальной модели | `TRIAGE_CONTEXT_CHARS=6000`, `--no-enrich` или `OLLAMA_CONTEXT_LENGTH=16384` |
 | triage: JSON обрезан / пустой ответ | рассуждающая модель тратит токены на "мысли" | `LLM_REASONING_EFFORT=none` |
 | "Ответ в документах не найден", хотя ответ есть | документ не проиндексирован или факт разрезан | статус на странице "Документы", страница "Поиск", `knowledge trace show <id>` |

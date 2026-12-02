@@ -161,7 +161,9 @@ claude mcp add --transport http workbench-knowledge http://localhost:8765/mcp
 Проверка без агента - MCP Inspector:
 
 ```bash
-npx @modelcontextprotocol/inspector --cli uv run --directory knowledge knowledge-mcp \
+# из корня репозитория; -e передаёт адрес backend процессу сервера
+npx @modelcontextprotocol/inspector --cli -e KNOWLEDGE_URL=http://localhost:8000 \
+  uv run --directory knowledge knowledge-mcp \
   --method tools/call --tool-name search_docs --tool-arg query="минимальная сумма заказа"
 ```
 
