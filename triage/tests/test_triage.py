@@ -304,3 +304,72 @@ def test_context_budget_trims_long_sections():
     assert len(text) <= 6000
     assert "## Тест:" in text and "(обрезано)" in text
     assert len(f.trace) == 20000  # исходное падение не меняется
+
+
+def _client_with_replies(monkeypatch, replies):
+    """LLMClient, у которого HTTP-вызов отдаёт заранее заданные ответы."""
+    from analyzer.llm import LLMClient, Usage
+
+    client = LLMClient(base_url="http://model", api_key="k", model="m", model_hard="m",
+                       prompt="p")
+    queue = list(replies)
+
+    def fake_chat(model, context, max_tokens):
+        content, reason = queue.pop(0)
+        return content, Usage(model=model, prompt_tokens=10, completion_tokens=5,
+                              finish_reason=reason)
+
+    monkeypatch.setattr(client, "_chat", fake_chat)
+    return client
+
+
+GOOD = json.dumps({"test": "t", "category": "flaky", "confidence": 0.9, "root_cause": "r",
+                   "evidence": "e", "suggested_action": "a", "needs_human": False})
+
+
+def test_schema_retry_then_fallback_verdict(monkeypatch):
+    # первый ответ не по схеме, повтор - тоже: вердикт-заглушка, без исключения
+    client = _client_with_replies(monkeypatch, [('{"category": "что-то"}', "stop"),
+                                                ('{"test": "t"}', "stop")])
+    result = client.triage("## Тест: suite.test_x\n\n## Тип: failure")
+    assert result.fallback is True
+    assert result.verdict.needs_human is True and result.verdict.confidence == 0.0
+    assert result.verdict.test == "suite.test_x"
+    assert "не вернула ответ по схеме" in result.verdict.root_cause
+    assert len(result.usages) == 2
+
+    # повтор удался - обычный вердикт
+    client = _client_with_replies(monkeypatch, [("не json", "stop"), (GOOD, "stop")])
+    result = client.triage("## Тест: t")
+    assert result.fallback is False and result.verdict.category == Category.FLAKY
+
+    # JSON обрезан во всех попытках - тоже заглушка, а не падение прогона
+    client = _client_with_replies(monkeypatch, [("{", "length")] * 3)
+    assert client.triage("## Тест: t").fallback is True
+
+
+def test_run_continues_after_bad_verdict(monkeypatch, tmp_path):
+    """Одно падение с браком модели не прерывает прогон и не попадает в кэш."""
+    from analyzer.fake import FakeTriageClient
+    from analyzer.llm import TriageResult, fallback_verdict
+
+    original = FakeTriageClient.triage
+    calls = {"n": 0}
+
+    def flaky_model(self, context, **kwargs):
+        calls["n"] += 1
+        if calls["n"] == 2:
+            return TriageResult(fallback_verdict(context, "fake", "bad json"), [],
+                                fallback=True)
+        return original(self, context, **kwargs)
+
+    monkeypatch.setattr(FakeTriageClient, "triage", flaky_model)
+    out = tmp_path / "out"
+    assert cli.main([str(EXAMPLES / "gradle-junit"), "--out", str(out)]) == 0
+    verdicts = json.loads((out / "verdicts.json").read_text(encoding="utf-8"))
+    assert len(verdicts) == 4
+    assert sum(1 for v in verdicts if v["confidence"] == 0.0 and v["needs_human"]) == 1
+    # повторный запуск: заглушка не закэширована, модель спрашивают снова
+    calls["n"] = 10
+    assert cli.main([str(EXAMPLES / "gradle-junit"), "--out", str(out)]) == 0
+    assert calls["n"] == 11

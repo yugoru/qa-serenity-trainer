@@ -27,7 +27,7 @@ import requests
 from pydantic import ValidationError
 
 from analyzer.config import LLMConfig
-from analyzer.schema import Verdict
+from analyzer.schema import Category, Verdict
 
 # Планка confidence, ниже которой типовая модель считается неуверенной
 # и (при --escalate) вопрос переадресуется «умной» модели.
@@ -36,6 +36,10 @@ ESCALATE_CONFIDENCE = 0.6
 
 class LLMError(RuntimeError):
     """Ошибка общения с моделью: сеть, неверная модель, пустой/битый ответ."""
+
+
+class ModelOutputError(LLMError):
+    """Модель ответила, но не дала цельный JSON (пусто или обрезано)."""
 
 
 @dataclass
@@ -59,6 +63,7 @@ class TriageResult:
     verdict: Verdict
     usages: list[Usage]
     escalated: bool = False
+    fallback: bool = False  # вердикт-заглушка: модель не дала ответ по схеме
 
     @property
     def total_tokens(self) -> int:
@@ -195,7 +200,7 @@ class LLMClient:
 
             return content, usage
 
-        raise LLMError(
+        raise ModelOutputError(
             f"Модель {model} не вернула цельный JSON за {attempt + 1} попытки "
             f"(последняя причина остановки: {usage.finish_reason})."
         )
@@ -209,19 +214,33 @@ class LLMClient:
     # --------------------------------------------------------------------- #
     # Высокий уровень: вердикт с валидацией, ретраем и эскалацией            #
     # --------------------------------------------------------------------- #
-    def _ask(self, model: str, context: str) -> tuple[Verdict, list[Usage]]:
-        """Один диагноз выбранной моделью. Одна повторная попытка на брак схемы."""
-        content, usage = self._generate_json(model, context)
+    def _ask(self, model: str, context: str) -> tuple[Verdict, list[Usage], bool]:
+        """Один диагноз выбранной моделью. Одна повторная попытка на брак схемы.
+
+        Если и повтор не дал вердикт по схеме (или JSON обрезан/пуст), падение
+        получает вердикт-заглушку needs_human с объяснением, а прогон идёт дальше.
+        Сетевые ошибки и отказы провайдера (LLMError) по-прежнему прерывают прогон.
+        """
+        usages: list[Usage] = []
         try:
-            return self._parse(content), [usage]
-        except (ValidationError, json.JSONDecodeError, ValueError) as err:
-            # Показываем модели её ошибку и просим строгий JSON — вторая попытка.
-            retry_context = (
-                f"{context}\n\nПрошлый ответ не прошёл валидацию схемы:\n{err}\n"
-                "Верни СТРОГО валидный JSON ровно по схеме, без markdown и комментариев."
-            )
-            content2, usage2 = self._generate_json(model, retry_context)
-            return self._parse(content2), [usage, usage2]
+            content, usage = self._generate_json(model, context)
+            usages.append(usage)
+            try:
+                return self._parse(content), usages, False
+            except (ValidationError, json.JSONDecodeError, ValueError) as err:
+                # Показываем модели её ошибку и просим строгий JSON — вторая попытка.
+                retry_context = (
+                    f"{context}\n\nПрошлый ответ не прошёл валидацию схемы:\n{err}\n"
+                    "Верни СТРОГО валидный JSON ровно по схеме, без markdown и комментариев."
+                )
+                content2, usage2 = self._generate_json(model, retry_context)
+                usages.append(usage2)
+                try:
+                    return self._parse(content2), usages, False
+                except (ValidationError, json.JSONDecodeError, ValueError) as err2:
+                    return fallback_verdict(context, model, _short_error(err2)), usages, True
+        except ModelOutputError as err:
+            return fallback_verdict(context, model, str(err)), usages, True
 
     def triage(self, context: str, *, escalate: bool = False) -> TriageResult:
         """Поставить диагноз падению.
@@ -229,11 +248,36 @@ class LLMClient:
         При ``escalate=True`` спорный случай (needs_human или низкая confidence)
         переспрашивается «умной» моделью — двухмодельная схема из ТЗ.
         """
-        verdict, usages = self._ask(self.model, context)
+        verdict, usages, fallback = self._ask(self.model, context)
 
         disputable = verdict.needs_human or verdict.confidence < ESCALATE_CONFIDENCE
         if escalate and disputable and self.model_hard != self.model:
-            hard_verdict, hard_usages = self._ask(self.model_hard, context)
-            return TriageResult(hard_verdict, usages + hard_usages, escalated=True)
+            hard_verdict, hard_usages, hard_fallback = self._ask(self.model_hard, context)
+            return TriageResult(hard_verdict, usages + hard_usages, escalated=True,
+                                fallback=hard_fallback)
 
-        return TriageResult(verdict, usages)
+        return TriageResult(verdict, usages, fallback=fallback)
+
+
+def _short_error(err: Exception) -> str:
+    return " ".join(str(err).split())[:300]
+
+
+def fallback_verdict(context: str, model: str, reason: str) -> Verdict:
+    """Вердикт-заглушка, когда модель не дала ответ по схеме.
+
+    Категория условная (код_автотеста) с нулевой уверенностью и needs_human:
+    такое падение разбирает человек, в черновики багов оно не попадает,
+    в кэш не пишется - при следующем запуске модель спросят снова.
+    """
+    match = re.search(r"^## Тест: (.+)$", context, re.M)
+    return Verdict(
+        test=match.group(1).strip() if match else "?",
+        category=Category.TEST_CODE,
+        confidence=0.0,
+        root_cause=f"Вердикт не получен: модель {model} не вернула ответ по схеме.",
+        evidence=f"Ошибка разбора ответа модели: {reason}",
+        suggested_action="Разобрать вручную или повторить триаж моделью побольше "
+                         "(--escalate, LLM_MODEL_HARD); проверить окно контекста модели.",
+        needs_human=True,
+    )

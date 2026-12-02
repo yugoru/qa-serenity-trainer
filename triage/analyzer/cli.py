@@ -153,6 +153,7 @@ def run(args: argparse.Namespace) -> int:
     verdicts: list[Verdict] = []
     results: list[TriageResult] = []
     fingerprints: list[str] = []
+    fallbacks = 0
     for f in failures:
         fp = failure_fingerprint(f)
         fingerprints.append(fp)
@@ -170,8 +171,12 @@ def run(args: argparse.Namespace) -> int:
                 return 2
             verdict = result.verdict.model_copy(update={"test": f.test})
             results.append(result)
-            cache.put(key, verdict)
-            note = paint(" ^hard", "dim") if result.escalated else ""
+            if result.fallback:
+                fallbacks += 1
+                note = paint(" (модель не дала ответ по схеме - нужен человек)", "dim")
+            else:
+                cache.put(key, verdict)
+                note = paint(" ^hard", "dim") if result.escalated else ""
         verdicts.append(verdict)
         mark = "!" if verdict.needs_human else " "
         print(f"  {mark} {paint(f'{verdict.category.value:14s}', verdict.category.value)} "
@@ -203,7 +208,8 @@ def run(args: argparse.Namespace) -> int:
         f"[i] Расход: {len(usages)} вызовов модели, из кэша {cache.hits}, токенов "
         f"{prompt_t + completion_t} (prompt {prompt_t} / completion {completion_t}), "
         f"стоимость {'-' if cost is None else f'${cost:.4f}'}, "
-        f"эскалаций {sum(1 for r in results if r.escalated)}", "dim"))
+        f"эскалаций {sum(1 for r in results if r.escalated)}, "
+        f"вердиктов-заглушек {fallbacks}", "dim"))
 
     if args.file_issues:
         print(f"[i] Трекер ({config.tracker}):")
