@@ -31,10 +31,10 @@ TASKS: list[dict[str, Any]] = [
         "criterion": {
             "ru": "Дефект засчитывается, если на шаге воспроизведения сработал его внутренний признак и ответ "
                   "магазина на этом шаге отличается от ответа по спецификации. Засчитанные дефекты видны в списке; "
-                  "по остальным показано только количество по классам.",
+                  "по остальным показано только количество по классам. Расхождения с контрактом API (тип поля, лишнее поле, код ответа) здесь не засчитываются - для них есть задание \"Контракт API\".",
             "en": "A defect counts when its internal signal fired on a step of the reproduction and the shop's "
                   "response on that step differs from the response by the specification. Found defects are listed; "
-                  "for the rest only the count per class is shown.",
+                  "for the rest only the count per class is shown. API contract mismatches (field type, extra field, status code) are not counted here - they belong to the \"API contract\" task.",
         },
     },
     {

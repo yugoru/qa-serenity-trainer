@@ -36,13 +36,18 @@ class Trainer:
         self.answers = Answers()
         self.replayer = Replayer(on, off)
         self.limiter = RateLimiter()
+        # Contract-class cases are credited only in the Contract task, where the mismatch is stated explicitly.
+        self.hunt_keys = [k for k in self.answers.case_keys()
+                          if self.answers.case_meta(k)["class_en"] != "API contract"]
 
     # ---------- progress -------------------------------------------------
     def progress(self, token: str | None, lang: str) -> dict[str, Any]:
         credited = self.store.credited(token) if token else {}
+        if "bughunt" in credited:
+            credited["bughunt"] = [k for k in credited["bughunt"] if k in self.hunt_keys]
         scores = self.store.scores(token) if token else {}
         totals = {
-            "bughunt": len(self.answers.case_keys()),
+            "bughunt": len(self.hunt_keys),
             "contract": len(self.answers.contract_items()),
             "requirements": len(self.answers.requirement_items()),
             "robustness": len(self.answers.robustness_items()),
@@ -64,7 +69,7 @@ class Trainer:
     def bughunt_view(self, found_keys: list[str], lang: str) -> dict[str, Any]:
         suffix = "en" if lang == "en" else "ru"
         found, unfound_by_class = [], {}
-        for key in self.answers.case_keys():
+        for key in self.hunt_keys:
             meta = self.answers.case_meta(key)
             if key in found_keys:
                 found.append({"title": meta[f"title_{suffix}"], "class": meta[f"class_{suffix}"]})
@@ -80,6 +85,7 @@ class Trainer:
     def submit_bughunt(self, token: str, reproduction: Any, lang: str) -> dict[str, Any]:
         steps = parse_steps(reproduction)
         result = self.replayer.run(steps)
+        result["found"] = [k for k in result["found"] if k in self.hunt_keys]
         new = self.store.credit(token, "bughunt", result["found"])
         view = self.bughunt_view(new, lang)["cases"]
         out = {"steps": result["steps"], "statuses": result["statuses"], "new_cases": view,

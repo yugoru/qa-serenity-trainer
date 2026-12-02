@@ -25,6 +25,7 @@ const UI = {
     tests_matched: "Тестов сопоставлено", trace: "Трейс", docs_counted: "Засчитано документов",
     choose_file: "Выбрать файл", no_file: "файл не выбран", short_cat: "категории", short_acc: "ответы",
     short_ref: "отказы",
+    contract_note: "Расхождения с контрактом API засчитываются в задании \"Контракт API\".",
   },
   en: {
     nav_tasks: "Tasks", heading: "Trainer tasks",
@@ -50,6 +51,7 @@ const UI = {
     tests_matched: "Tests matched", trace: "Trace", docs_counted: "Documents credited",
     choose_file: "Choose a file", no_file: "no file chosen", short_cat: "categories", short_acc: "answers",
     short_ref: "refusals",
+    contract_note: "API contract mismatches are counted in the \"API contract\" task.",
   },
 };
 
@@ -244,6 +246,7 @@ function bughuntProgress(task) {
   const ul2 = el("ul");
   f.unfound_by_class.forEach((c) => ul2.append(el("li", { text: c["class"] + ": " + c.count })));
   wrap.append(ul2);
+  wrap.append(el("p", { class: "muted", text: t("contract_note") }));
   return wrap;
 }
 
