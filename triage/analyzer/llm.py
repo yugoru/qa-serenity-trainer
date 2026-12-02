@@ -1,9 +1,9 @@
 """Клиент модели для триажа — ЛЮБОЙ OpenAI-совместимый провайдер.
 
-Провайдер-агностичен: провайдер, ключ и модель берутся из env, поэтому
-подставляется что угодно — DeepSeek, OpenAI, OpenRouter, локальные Ollama /
-LM Studio / vLLM — без правки кода. По умолчанию нацелен на DeepSeek
-(https://api.deepseek.com); пресеты для остальных — в .env.example.
+Провайдер-агностичен: провайдер, ключ и модель берутся из конфига
+(analyzer/config.py: LLM_PROVIDER, LLM_MODEL, LLM_MODEL_HARD, ключи
+провайдеров) — DeepSeek, OpenAI, OpenRouter, Ollama, LM Studio, vLLM —
+без правки кода. Пресеты — в .env.example в корне репозитория.
 
 Разделение труда: этот модуль отвечает за *общение с моделью* и за то,
 чтобы ответ был валидным `Verdict`. Смысловые решения (категория, причина,
@@ -20,14 +20,14 @@ LM Studio / vLLM — без правки кода. По умолчанию на�
 from __future__ import annotations
 
 import json
-import os
 import re
 from dataclasses import dataclass
 
 import requests
 from pydantic import ValidationError
 
-from schema import Verdict
+from analyzer.config import LLMConfig
+from analyzer.schema import Verdict
 
 # Планка confidence, ниже которой типовая модель считается неуверенной
 # и (при --escalate) вопрос переадресуется «умной» модели.
@@ -65,7 +65,7 @@ class TriageResult:
         return sum(u.total_tokens for u in self.usages)
 
 
-class DeepSeekClient:
+class LLMClient:
     """Тонкая обёртка над chat/completions с валидацией и ретраями."""
 
     def __init__(
@@ -78,7 +78,9 @@ class DeepSeekClient:
         prompt: str,
         max_tokens: int = 1800,
         timeout: int = 120,
+        reasoning_effort: str = "",
     ) -> None:
+        self.reasoning_effort = reasoning_effort
         self.base_url = base_url.rstrip("/")
         self.api_key = api_key
         self.model = model
@@ -88,26 +90,27 @@ class DeepSeekClient:
         self.timeout = timeout
 
     @classmethod
-    def from_env(cls, prompt: str) -> "DeepSeekClient":
-        """Собрать клиента из переменных окружения (.env). Ключ обязателен."""
-        api_key = os.getenv("DEEPSEEK_API_KEY") or os.getenv("LLM_API_KEY")
-        if not api_key:
+    def from_config(cls, llm: LLMConfig, prompt: str) -> LLMClient:
+        """Собрать клиента из конфига. Для облачных провайдеров ключ обязателен."""
+        if llm.provider in ("deepseek", "openai", "openrouter") and not llm.api_key:
+            env = {"deepseek": "DEEPSEEK_API_KEY", "openai": "OPENAI_API_KEY",
+                   "openrouter": "OPENROUTER_API_KEY"}[llm.provider]
             raise LLMError(
-                "Не задан ключ модели. Впишите DEEPSEEK_API_KEY или LLM_API_KEY в .env "
-                "(см. .env.example — там пресеты DeepSeek/OpenAI/OpenRouter/Ollama/"
-                "LM Studio). Для локальной модели ключ — любая заглушка."
+                f"Не задан ключ модели: впишите {env} (или LLM_API_KEY) в .env. "
+                "Пресеты провайдеров — в .env.example; для локальной модели "
+                "выберите LLM_PROVIDER=ollama или lmstudio."
             )
-        try:
-            max_tokens = int(os.getenv("LLM_MAX_TOKENS", "1800"))
-        except ValueError:
-            raise LLMError("LLM_MAX_TOKENS в .env должно быть целым числом") from None
+        if not llm.base_url:
+            raise LLMError("Не задан LLM_BASE_URL для провайдера custom.")
         return cls(
-            base_url=os.getenv("LLM_BASE_URL", "https://api.deepseek.com"),
-            api_key=api_key,
-            model=os.getenv("LLM_MODEL", "deepseek-v4-flash"),
-            model_hard=os.getenv("LLM_MODEL_HARD", "deepseek-v4-pro"),
+            base_url=llm.base_url,
+            api_key=llm.api_key or "not-needed",
+            model=llm.model,
+            model_hard=llm.model_hard,
             prompt=prompt,
-            max_tokens=max_tokens,
+            max_tokens=llm.max_tokens,
+            timeout=llm.timeout,
+            reasoning_effort=llm.reasoning_effort,
         )
 
     # --------------------------------------------------------------------- #
@@ -124,6 +127,8 @@ class DeepSeekClient:
             "max_tokens": max_tokens,
             "response_format": {"type": "json_object"},  # гарантирует синтаксис JSON
         }
+        if self.reasoning_effort:
+            payload["reasoning_effort"] = self.reasoning_effort
         try:
             resp = requests.post(
                 f"{self.base_url}/chat/completions",
@@ -168,7 +173,7 @@ class DeepSeekClient:
     def _generate_json(self, model: str, context: str) -> tuple[str, Usage]:
         """Получить непустой, необрезанный JSON. Ретраит пустоту и обрезку."""
         max_tokens = self.max_tokens
-        for attempt in range(3):
+        for attempt in range(3):  # noqa: B007 - номер попытки нужен в сообщении ниже
             content, usage = self._chat(model, context, max_tokens)
 
             if not content.strip():

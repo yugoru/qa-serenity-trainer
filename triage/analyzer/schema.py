@@ -3,16 +3,16 @@
 Structured output: модель обязана вернуть JSON ровно этой формы.
 Enum не даст ей изобрести категорию, Pydantic отбракует всё остальное.
 
-Это — граница ответственности: DeepSeek возвращает синтаксически валидный JSON
+Это — граница ответственности: провайдер возвращает синтаксически валидный JSON
 (response_format=json_object), а *схему* гарантирует именно эта модель, а не API.
 """
 
-from enum import Enum
+from enum import StrEnum
 
 from pydantic import BaseModel, Field, field_validator
 
 
-class Category(str, Enum):
+class Category(StrEnum):
     """Таксономия причин падения. Ровно пять значений — модель выбирает из них."""
 
     PRODUCT = "продукт"  # баг в тестируемом API

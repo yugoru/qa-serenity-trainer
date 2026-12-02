@@ -11,6 +11,7 @@ docker compose --profile local-llm up».
 
 from __future__ import annotations
 
+import os
 from collections.abc import AsyncIterator
 from typing import Any
 
@@ -126,6 +127,11 @@ class LLMService:
             "temperature": self.settings.temperature,
             "max_tokens": self.settings.max_tokens,
         }
+        # Рассуждающие модели (Ollama gemma/qwen3, OpenAI o-серии): LLM_REASONING_EFFORT
+        # none|low|medium|high. Пусто - параметр не передаётся вовсе.
+        effort = os.getenv("LLM_REASONING_EFFORT", "").strip()
+        if effort:
+            params["reasoning_effort"] = effort
         params.update(overrides)
         return params
 

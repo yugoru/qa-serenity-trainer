@@ -1,0 +1,1 @@
+{"uuid": "a2", "historyId": "h-flaky", "name": "test_stock_refresh", "fullName": "tests.test_checkout#test_stock_refresh", "status": "passed", "start": 100, "stop": 110, "statusDetails": {}, "steps": [{"name": "GET /catalog/products/SR-1012", "status": "passed", "attachments": [{"name": "Ответ", "source": "a2-attachment.json", "type": "application/json"}]}]}

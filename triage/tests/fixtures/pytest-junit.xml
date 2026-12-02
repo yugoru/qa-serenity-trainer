@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<testsuites name="pytest tests"><testsuite name="pytest" errors="1" failures="1" skipped="0" tests="3" time="1.2">
+<testcase classname="tests.test_checkout" name="test_min_order_700" time="0.2"><failure message="AssertionError: ожидали 201, получили 422&#10;assert 422 == 201">def test_min_order_700(api):
+        resp = api_request(api, "POST", "/orders", json={"delivery": "standard"})
+&gt;       assert resp.status_code == 201
+E       AssertionError: ожидали 201, получили 422
+
+tests/test_checkout.py:12: AssertionError</failure></testcase>
+<testcase classname="tests.test_checkout" name="test_cart_view" time="0.1"><error message="failed on setup with &quot;AssertionError: login: 401&quot;">@pytest.fixture
+    def api():
+&gt;       assert resp.status_code == 200, f"login: {resp.status_code}"
+E       AssertionError: login: 401
+
+tests/conftest.py:20: AssertionError</error></testcase>
+<testcase classname="tests.test_checkout" name="test_ok" time="0.1"/>
+</testsuite></testsuites>
