@@ -41,9 +41,31 @@ python trainer/client/serenity_trainer.py submit bughunt allure-results.zip --te
 | GET | /trainer/api/tasks/knowledge/questions?lang=ru\|en | вопросы |
 | POST | /trainer/api/tasks/knowledge/submit | answers.json |
 | POST | /trainer/api/tasks/robustness/submit | JSON трейса |
+| POST | /trainer/api/issues | создать черновик бага |
+| GET | /trainer/api/issues | свои черновики |
 
 Ошибки: `{"error": {"code", "message"}}`, язык по `?lang=` или `Accept-Language`.
 Ограничения: 5 отправок в минуту на охоту на дефекты, 30 в минуту на остальные задания (ответ 429).
+
+## Трекер черновиков
+
+Не задание, а место, куда складываются черновики баг-репортов (например, из `triage --file-issues`).
+Черновики видны на `/trainer` отдельным блоком, только свои.
+
+```
+POST /trainer/api/issues   X-Trainer-Token: st-...
+{"title": "Промокод снижает цену товара со скидкой", "description": "...", "severity": "major",
+ "labels": ["promo"], "status": "draft", "source": "ai-triage", "test": "<fullName>", "incident": "inc-1"}
+->  201 {"id": "SRN-1", ...тело, "created_at": "2026-12-03T10:00:00+00:00"}
+
+GET /trainer/api/issues    X-Trainer-Token: st-...   ->  200 [ ... свои черновики по порядку создания ... ]
+```
+
+- `title` - обязательно, до 300 символов; `description` - строка; `severity` - blocker, critical, major,
+  minor, trivial или не указывать; `labels` - список строк; `status` - только `draft`;
+  `source` - строка (по умолчанию `manual`); `test`, `incident` - строка или null.
+- Без токена - 401, неверные поля - 422 с кодом ошибки. Лимит 120 черновиков в минуту.
+- Id сквозной: `SRN-<n>`.
 
 ## 1. Охота на дефекты
 

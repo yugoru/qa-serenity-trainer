@@ -77,6 +77,17 @@ class Store:
             return {r.task: r.best for r in c.execute(text("SELECT task, best FROM scores WHERE token = :t"),
                                                        {"t": token})}
 
+    def add_issue(self, token: str, body: dict[str, Any]) -> dict[str, Any]:
+        with self.engine.begin() as c:
+            row = c.execute(text("INSERT INTO issues (token, body) VALUES (:t, CAST(:b AS jsonb)) RETURNING n, created_at"),
+                            {"t": token, "b": json.dumps(body, ensure_ascii=False)}).first()
+        return {"id": f"SRN-{row.n}", **body, "created_at": row.created_at.isoformat()}
+
+    def issues(self, token: str) -> list[dict[str, Any]]:
+        with self.engine.connect() as c:
+            rows = c.execute(text("SELECT n, body, created_at FROM issues WHERE token = :t ORDER BY n"), {"t": token})
+            return [{"id": f"SRN-{r.n}", **r.body, "created_at": r.created_at.isoformat()} for r in rows]
+
     def log_submission(self, token: str, task: str, result: dict[str, Any]) -> None:
         with self.engine.begin() as c:
             c.execute(text("INSERT INTO submissions (token, task, result) VALUES (:t, :k, CAST(:r AS jsonb))"),

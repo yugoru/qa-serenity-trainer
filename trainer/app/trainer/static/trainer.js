@@ -26,6 +26,9 @@ const UI = {
     choose_file: "Выбрать файл", no_file: "файл не выбран", short_cat: "категории", short_acc: "ответы",
     short_ref: "отказы",
     contract_note: "Расхождения с контрактом API засчитываются в задании \"Контракт API\".",
+    issues_title: "Черновики багов", issues_hint: "Трекер черновиков, не задание: POST /trainer/api/issues (например, triage --file-issues).",
+    issues_empty: "Черновиков пока нет.", col_id: "Id", col_sev: "Серьёзность", col_title: "Заголовок",
+    col_test: "Тест / инцидент", col_source: "Источник", col_created: "Создан",
   },
   en: {
     nav_tasks: "Tasks", heading: "Trainer tasks",
@@ -52,6 +55,9 @@ const UI = {
     choose_file: "Choose a file", no_file: "no file chosen", short_cat: "categories", short_acc: "answers",
     short_ref: "refusals",
     contract_note: "API contract mismatches are counted in the \"API contract\" task.",
+    issues_title: "Bug drafts", issues_hint: "A draft tracker, not a task: POST /trainer/api/issues (for example triage --file-issues).",
+    issues_empty: "No drafts yet.", col_id: "Id", col_sev: "Severity", col_title: "Title",
+    col_test: "Test / incident", col_source: "Source", col_created: "Created",
   },
 };
 
@@ -304,6 +310,7 @@ async function loadTasks() {
       holder.replaceChildren(...data.tasks.map(taskCard));
       renderSummary(data.tasks);
       errBox.hidden = true;
+      loadIssues();
       return;
     } catch (e) {
       if (e.status === 401 && token) {
@@ -315,6 +322,29 @@ async function loadTasks() {
         errBox.replaceChildren(t("load_failed") + e.message + " ", el("button", { class: "secondary", text: t("retry"), onclick: loadTasks }));
       } else await new Promise((r) => setTimeout(r, 500 * (attempt + 1)));
     }
+  }
+}
+
+async function loadIssues() {
+  const panel = document.getElementById("issues-panel");
+  if (!token) { panel.hidden = true; return; }
+  panel.hidden = false;
+  const holder = document.getElementById("issues");
+  try {
+    const items = await api("/trainer/api/issues");
+    if (!items.length) { holder.replaceChildren(el("p", { class: "muted", text: t("issues_empty") })); return; }
+    const head = el("tr", {}, ...["col_id", "col_sev", "col_title", "col_test", "col_source", "col_created"].map(
+      (k, i) => el("th", { class: i >= 3 ? "col-opt" : "", text: t(k) })));
+    const rows = items.slice().reverse().map((it) => el("tr", {},
+      el("td", { class: "mono", text: it.id }),
+      el("td", { class: "sev" }, it.severity ? el("span", { class: "badge in_progress", text: it.severity }) : "-"),
+      el("td", {}, el("div", { text: it.title }), it.description ? el("div", { class: "issue-desc", text: it.description.slice(0, 300) }) : null),
+      el("td", { class: "col-opt mono", text: [it.test, it.incident].filter(Boolean).join(" / ") || "-" }),
+      el("td", { class: "col-opt", text: it.source || "-" }),
+      el("td", { class: "col-opt", text: (it.created_at || "").slice(0, 16).replace("T", " ") })));
+    holder.replaceChildren(el("table", { class: "issues" }, el("thead", {}, head), el("tbody", {}, ...rows)));
+  } catch (e) {
+    holder.replaceChildren(el("p", { class: "muted", text: e.message }));
   }
 }
 

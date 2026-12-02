@@ -51,6 +51,12 @@
 
     <div id="load-error" class="notice" hidden></div>
     <div id="tasks"><p class="muted" data-i18n="loading">Загрузка...</p></div>
+
+    <section class="panel" id="issues-panel" hidden>
+      <h2 data-i18n="issues_title">Черновики багов</h2>
+      <p class="muted" data-i18n="issues_hint">Трекер черновиков, не задание: POST /trainer/api/issues (например, triage --file-issues).</p>
+      <div id="issues"></div>
+    </section>
   </main>
   <script src="/trainer/static/trainer.js"></script>
 </body>

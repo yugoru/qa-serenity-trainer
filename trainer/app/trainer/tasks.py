@@ -192,6 +192,9 @@ MESSAGES: dict[str, tuple[str, str]] = {
     "bad_answer": ("Каждый ответ - объект с полем id", "Each answer is an object with an id"),
     "trace_required": ("Нужен JSON трейса с полями id, chunks, final_prompt, answer",
                        "Trace JSON with id, chunks, final_prompt, answer is required"),
+    "issue_title": ("Нужен непустой title, до 300 символов", "A non-empty title up to 300 characters is required"),
+    "issue_severity": ("severity: blocker | critical | major | minor | trivial", "severity: blocker | critical | major | minor | trivial"),
+    "issue_field": ("Некорректное поле {field}", "Invalid field {field}"),
     "unknown_task": ("Неизвестное задание", "Unknown task"),
 }
 

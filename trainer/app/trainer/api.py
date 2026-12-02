@@ -187,6 +187,55 @@ def task(request: Request, task_id: str):
     return {**t, "progress": svc(request).progress(token, lang)[task_id]}
 
 
+# ---------- issue drafts (tracker, not a task) ----------------------------
+
+SEVERITIES = ("blocker", "critical", "major", "minor", "trivial")
+
+
+def _issue_body(raw: Any) -> dict[str, Any]:
+    if not isinstance(raw, dict):
+        raise TrainerError(422, "not_object")
+    title, description = raw.get("title"), raw.get("description", "")
+    if not isinstance(title, str) or not title.strip() or len(title) > 300:
+        raise TrainerError(422, "issue_title")
+    if not isinstance(description, str) or len(description) > 20000:
+        raise TrainerError(422, "issue_field", field="description")
+    severity = raw.get("severity")
+    if severity is not None and severity not in SEVERITIES:
+        raise TrainerError(422, "issue_severity")
+    labels = raw.get("labels", [])
+    if not isinstance(labels, list) or len(labels) > 30 or not all(isinstance(x, str) and len(x) <= 100 for x in labels):
+        raise TrainerError(422, "issue_field", field="labels")
+    status = raw.get("status", "draft")
+    if status != "draft":
+        raise TrainerError(422, "issue_field", field="status")
+    source = raw.get("source", "manual")
+    if not isinstance(source, str) or len(source) > 100:
+        raise TrainerError(422, "issue_field", field="source")
+    out: dict[str, Any] = {"title": title.strip(), "description": description, "severity": severity,
+                           "labels": labels, "status": status, "source": source}
+    for f in ("test", "incident"):
+        v = raw.get(f)
+        if v is not None and (not isinstance(v, str) or len(v) > 1000):
+            raise TrainerError(422, "issue_field", field=f)
+        out[f] = v
+    return out
+
+
+@router.post("/trainer/api/issues", status_code=201)
+async def create_issue(request: Request):
+    token = token_of(request)
+    limited(request, token, "issues")
+    body = _issue_body(await json_body(request))
+    return await run_in_threadpool(svc(request).store.add_issue, token, body)
+
+
+@router.get("/trainer/api/issues")
+def list_issues(request: Request):
+    token = token_of(request)
+    return svc(request).store.issues(token)
+
+
 # ---------- submissions --------------------------------------------------
 
 @router.post("/trainer/api/tasks/bughunt/submit")
