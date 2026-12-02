@@ -1,4 +1,4 @@
-# Конфигурация Streamlit для QA RAG Studio
+# Конфигурация Streamlit для knowledge
 # Тема «кислотная пастель»: светлая, фиолетово-сине-розовая
 # с жёлтыми и зелёными акцентами. Детали — frontend/components/theme.py
 
@@ -13,7 +13,7 @@ textColor = "#241B3E"
 gatherUsageStats = false
 
 [client]
-# Без кнопки Deploy и меню Streamlit — это учебный стенд, а не облако
+# Без кнопки Deploy и меню Streamlit: локальный инструмент
 toolbarMode = "minimal"
 
 [server]
