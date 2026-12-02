@@ -101,6 +101,8 @@ def llm_config(env: dict[str, str]) -> LLMConfig:
         )
     preset = PRESETS[provider]
     base_url = env.get("LLM_BASE_URL") or preset.base_url
+    if provider == "ollama" and not env.get("LLM_BASE_URL") and env.get("OLLAMA_PORT"):
+        base_url = f"http://localhost:{env['OLLAMA_PORT']}/v1"  # Ollama из compose
     if provider == "ollama" and env.get("TRIAGE_OLLAMA_URL"):
         base_url = env["TRIAGE_OLLAMA_URL"]
     api_key = env.get("LLM_API_KEY") or (env.get(preset.key_env, "") if preset.key_env else "")
