@@ -4,21 +4,19 @@ UV ?= uv
 COMPOSE ?= docker compose
 SHOP_URL ?= http://localhost:$(or $(SHOP_PORT),8080)
 REF_URL ?= http://localhost:$(or $(SHOP_REF_PORT),8081)
-SECRET_DIR ?= ../../serenity-private/secret
 PYTEST = $(UV) run --frozen pytest -p no:cacheprovider
 
-.PHONY: help up up-ref down logs ps test test-bugs
+.PHONY: help up up-ref down logs ps test
 
 help:
-	@echo "make up         build and start the shop at $(SHOP_URL) (SHOP_BUGS=on|off, default on)"
-	@echo "make up-ref     also start the reference shop (spec behaviour) at $(REF_URL)"
-	@echo "make test       contract tests (OpenAPI 2.9.1) against the reference shop"
-	@echo "make test-bugs  private per-case tests from SECRET_DIR: must pass on ref, fail on shop"
-	@echo "make down       stop containers and drop the database volume"
+	@echo "make up       build and start the shop and the trainer at $(SHOP_URL)/trainer (SHOP_BUGS=on|off, default on)"
+	@echo "make up-ref   also start a second shop with SHOP_BUGS=off at $(REF_URL)"
+	@echo "make test     smoke tests of the shop (both shops)"
+	@echo "make down     stop containers and drop the database volume"
 
 up:
 	$(COMPOSE) up -d --build --wait shop
-	@echo "Serenity is up: $(SHOP_URL)"
+	@echo "Serenity is up: $(SHOP_URL)  trainer: $(SHOP_URL)/trainer  API docs: $(SHOP_URL)/docs"
 
 up-ref:
 	$(COMPOSE) --profile ref up -d --build --wait shop shop-ref
@@ -33,13 +31,5 @@ ps:
 	$(COMPOSE) --profile ref ps
 
 test: up-ref
-	SERENITY_BASE_URL=$(REF_URL) $(PYTEST) tests/contract
-
-test-bugs: up-ref
-	@test -d "$(SECRET_DIR)/tests" || { echo "Private tests not found in $(SECRET_DIR) (set SECRET_DIR=...)"; exit 2; }
-	@echo "== reference shop $(REF_URL): every test must pass"
-	SERENITY_BASE_URL=$(REF_URL) $(PYTEST) "$(SECRET_DIR)/tests"
-	@echo "== shop $(SHOP_URL): every test must fail"
-	@out=$$(SERENITY_BASE_URL=$(SHOP_URL) $(PYTEST) "$(SECRET_DIR)/tests" 2>&1); echo "$$out" | tail -n 30; \
-	  if echo "$$out" | grep -qE '[0-9]+ passed'; then echo "FAIL: some cases are not reproduced on $(SHOP_URL)"; exit 1; fi; \
-	  echo "OK: all cases reproduced on $(SHOP_URL)"
+	SERENITY_BASE_URL=$(SHOP_URL) $(PYTEST) tests
+	SERENITY_BASE_URL=$(REF_URL) $(PYTEST) tests
