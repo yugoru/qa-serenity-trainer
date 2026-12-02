@@ -1,0 +1,150 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  UV_VERSION: "0.13.12"
+  # Ключи не нужны: тесты инструментов идут на фейковой модели и эмбеддере
+  LLM_PROVIDER: fake
+
+jobs:
+  lint:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          version: ${{ env.UV_VERSION }}
+      - name: ruff knowledge
+        working-directory: knowledge
+        run: uv run --frozen --only-group dev ruff check .
+      - name: ruff triage
+        working-directory: triage
+        run: uv run --frozen --only-group dev ruff check .
+
+  knowledge-tests:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+      - name: install (без ML-стека и OCR)
+        working-directory: knowledge
+        run: uv sync --frozen --extra server --extra ui --extra otel --group dev
+      - name: pytest
+        working-directory: knowledge
+        run: uv run --frozen pytest -q
+
+  triage-tests:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+      - name: pytest
+        working-directory: triage
+        run: uv run --frozen pytest -q
+
+  allure-lint:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: линтер оформления Allure по исходникам tests/
+        run: python allure-styleguide/allure-ru/scripts/lint_allure.py --src tests
+
+  images:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: knowledge
+            context: knowledge
+            file: knowledge/docker/backend.Dockerfile
+          - name: knowledge-ui
+            context: knowledge
+            file: knowledge/docker/ui.Dockerfile
+          - name: trainer
+            context: .
+            file: trainer/Dockerfile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: build ${{ matrix.name }}
+        uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.file }}
+          push: false
+          tags: ${{ matrix.name }}:ci
+          cache-from: type=gha,scope=${{ matrix.name }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.name }}
+
+  # Тренажёр из исходников + эталонные тесты tests/: на чистой сборке (SHOP_BUGS=off)
+  # всё зелёное, на сборке с дефектами (on) есть падения.
+  smoke:
+    runs-on: ubuntu-24.04
+    needs: [lint]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+      - name: tests/ на месте
+        id: tests
+        run: |
+          if [ -f tests/pyproject.toml ]; then echo "present=true" >> "$GITHUB_OUTPUT"; else
+            echo "::notice::tests/ ещё нет в ветке - smoke пропущен"; echo "present=false" >> "$GITHUB_OUTPUT"; fi
+      - name: shop, профиль off
+        if: steps.tests.outputs.present == 'true'
+        run: SHOP_BUGS=off docker compose up -d --build --wait db shop
+      - name: tests/ на off - всё зелёное
+        if: steps.tests.outputs.present == 'true'
+        working-directory: tests
+        run: SERENITY_URL=http://localhost:8080 uv run --frozen pytest --alluredir=../reports/off
+      - name: shop, профиль on
+        if: steps.tests.outputs.present == 'true'
+        run: SHOP_BUGS=on docker compose up -d --wait --force-recreate shop
+      - name: tests/ на on - ожидаются падения
+        if: steps.tests.outputs.present == 'true'
+        working-directory: tests
+        run: |
+          set +e
+          SERENITY_URL=http://localhost:8080 uv run --frozen pytest --alluredir=../reports/on \
+            --junitxml=../reports/on.xml
+          code=$?
+          set -e
+          if [ "$code" -eq 0 ]; then echo "::error::на сборке с дефектами тесты неожиданно зелёные"; exit 1; fi
+          python3 -c "import xml.etree.ElementTree as E; r=E.parse('../reports/on.xml').getroot(); \
+          print('упало:', sum(int(s.get('failures',0))+int(s.get('errors',0)) for s in r.iter('testsuite')))"
+      - name: triage по прогону on (фейковая модель)
+        if: steps.tests.outputs.present == 'true'
+        working-directory: triage
+        run: uv run --frozen triage ../reports/on --out ../reports/triage
+      - name: логи при падении
+        if: failure()
+        run: docker compose logs --tail=200
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.tests.outputs.present == 'true'
+        with:
+          name: smoke-reports
+          path: reports/
+          retention-days: 7

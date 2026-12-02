@@ -1,0 +1,29 @@
+// Маленький Java-проект для проверки триажа на настоящих отчётах Gradle:
+//   build/test-results/test/TEST-*.xml  (JUnit XML)
+//   build/allure-results/               (allure-junit5)
+// Запуск: см. triage/examples/README.md
+plugins {
+    id 'java'
+}
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    testImplementation platform('org.junit:junit-bom:5.13.4')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+    testImplementation 'io.qameta.allure:allure-junit5:2.29.1'
+}
+
+java {
+    toolchain { languageVersion = JavaLanguageVersion.of(21) }
+}
+
+test {
+    useJUnitPlatform()
+    ignoreFailures = true
+    systemProperty 'allure.results.directory', "$buildDir/allure-results"
+    systemProperty 'serenity.url', System.getenv('SERENITY_URL') ?: 'http://localhost:8080'
+}

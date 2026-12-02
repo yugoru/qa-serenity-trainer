@@ -1,0 +1,20 @@
+# Конфигурация Streamlit для knowledge
+# Тема «кислотная пастель»: светлая, фиолетово-сине-розовая
+# с жёлтыми и зелёными акцентами. Детали — frontend/components/theme.py
+
+[theme]
+base = "light"
+primaryColor = "#7C3AED"
+backgroundColor = "#FBFAFF"
+secondaryBackgroundColor = "#F4F0FF"
+textColor = "#241B3E"
+
+[browser]
+gatherUsageStats = false
+
+[client]
+# Без кнопки Deploy и меню Streamlit: локальный инструмент
+toolbarMode = "minimal"
+
+[server]
+maxUploadSize = 500

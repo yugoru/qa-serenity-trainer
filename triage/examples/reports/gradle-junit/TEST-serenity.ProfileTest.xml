@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="serenity.ProfileTest" tests="2" skipped="0" failures="2" errors="0" timestamp="2026-12-02T20:26:20.456Z" hostname="ci-runner" time="0.023">
+  <properties/>
+  <testcase name="Профиль: имя пользователя" classname="serenity.ProfileTest" time="0.012">
+    <failure message="org.opentest4j.AssertionFailedError: вход не удался: {&quot;error&quot;:{&quot;code&quot;:&quot;INVALID_CREDENTIALS&quot;,&quot;message&quot;:&quot;Неверная почта или пароль&quot;}} ==&gt; expected: &lt;200&gt; but was: &lt;401&gt;" type="org.opentest4j.AssertionFailedError">org.opentest4j.AssertionFailedError: вход не удался: {&quot;error&quot;:{&quot;code&quot;:&quot;INVALID_CREDENTIALS&quot;,&quot;message&quot;:&quot;Неверная почта или пароль&quot;}} ==&gt; expected: &lt;200&gt; but was: &lt;401&gt;
+	at app//org.junit.jupiter.api.AssertionFailureBuilder.build(AssertionFailureBuilder.java:151)
+	at app//org.junit.jupiter.api.AssertionFailureBuilder.buildAndThrow(AssertionFailureBuilder.java:132)
+	at app//org.junit.jupiter.api.AssertEquals.failNotEqual(AssertEquals.java:197)
+	at app//org.junit.jupiter.api.AssertEquals.assertEquals(AssertEquals.java:150)
+	at app//org.junit.jupiter.api.Assertions.assertEquals(Assertions.java:563)
+	at app//serenity.ProfileTest.login(ProfileTest.java:18)
+	at java.base@21.0.9/java.lang.reflect.Method.invoke(Method.java:580)
+	at java.base@21.0.9/java.util.ArrayList.forEach(ArrayList.java:1596)
+	at java.base@21.0.9/java.util.ArrayList.forEach(ArrayList.java:1596)
+</failure>
+  </testcase>
+  <testcase name="Профиль: баллы лояльности" classname="serenity.ProfileTest" time="0.01">
+    <failure message="org.opentest4j.AssertionFailedError: вход не удался: {&quot;error&quot;:{&quot;code&quot;:&quot;INVALID_CREDENTIALS&quot;,&quot;message&quot;:&quot;Неверная почта или пароль&quot;}} ==&gt; expected: &lt;200&gt; but was: &lt;401&gt;" type="org.opentest4j.AssertionFailedError">org.opentest4j.AssertionFailedError: вход не удался: {&quot;error&quot;:{&quot;code&quot;:&quot;INVALID_CREDENTIALS&quot;,&quot;message&quot;:&quot;Неверная почта или пароль&quot;}} ==&gt; expected: &lt;200&gt; but was: &lt;401&gt;
+	at app//org.junit.jupiter.api.AssertionFailureBuilder.build(AssertionFailureBuilder.java:151)
+	at app//org.junit.jupiter.api.AssertionFailureBuilder.buildAndThrow(AssertionFailureBuilder.java:132)
+	at app//org.junit.jupiter.api.AssertEquals.failNotEqual(AssertEquals.java:197)
+	at app//org.junit.jupiter.api.AssertEquals.assertEquals(AssertEquals.java:150)
+	at app//org.junit.jupiter.api.Assertions.assertEquals(Assertions.java:563)
+	at app//serenity.ProfileTest.login(ProfileTest.java:18)
+	at java.base@21.0.9/java.lang.reflect.Method.invoke(Method.java:580)
+	at java.base@21.0.9/java.util.ArrayList.forEach(ArrayList.java:1596)
+	at java.base@21.0.9/java.util.ArrayList.forEach(ArrayList.java:1596)
+</failure>
+  </testcase>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

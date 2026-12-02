@@ -1,0 +1,31 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+
+# Данные приложения (загруженные документы и индексы — не для git)
+documents/*
+!documents/.gitkeep
+storage/*
+!storage/.gitkeep
+
+# Секреты
+.env
+
+# IDE
+.idea/
+.vscode/
+
+# ОС
+.DS_Store
+Thumbs.db
+
+# Локальные архивы и прочие материалы — не для репозитория
+*.tar.gz
+*.zip
+
+# Методички преподавателя — только локально, в репозиторий не попадают
+teacher/

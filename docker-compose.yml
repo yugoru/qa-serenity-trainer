@@ -1,0 +1,172 @@
+# QA.GURU AI Workbench - всё окружение одним compose-файлом.
+#
+# Профили:
+#   core       тренажёр Serenity + knowledge (backend, UI) с облачной LLM из .env
+#   local-llm  core + Ollama в контейнере (без ключей и интернета после загрузки моделей)
+#   full       всё: + эталонная копия магазина (shop-ref) и MCP-сервер по HTTP
+#
+#   docker compose --profile core up -d --build --wait
+#   docker compose --profile local-llm up -d --build --wait
+#
+# Порты меняются в .env (SHOP_PORT, KNOWLEDGE_PORT, KNOWLEDGE_UI_PORT, ...).
+# Версии базовых образов зафиксированы; свои образы собираются из исходников.
+
+name: qaguru-workbench
+
+x-shop: &shop
+  build:
+    context: .
+    dockerfile: trainer/Dockerfile
+  image: serenity-trainer:local
+  restart: unless-stopped
+  depends_on:
+    db:
+      condition: service_healthy
+
+x-knowledge-ui: &knowledge-ui
+  build:
+    context: knowledge
+    dockerfile: docker/ui.Dockerfile
+  image: workbench-knowledge-ui:local
+  restart: unless-stopped
+
+services:
+  # ── тренажёр Serenity ──────────────────────────────────────────────
+  db:
+    image: postgres:16.16-alpine
+    profiles: [core, local-llm, full]
+    environment:
+      POSTGRES_USER: serenity
+      POSTGRES_PASSWORD: serenity
+      POSTGRES_DB: serenity
+    volumes:
+      - serenity-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U serenity -d serenity"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  # Магазин, с которым работают тесты и задания (SHOP_BUGS=on - с заложенными дефектами)
+  shop:
+    <<: *shop
+    profiles: [core, local-llm, full]
+    environment:
+      DATABASE_URL: postgresql+psycopg://serenity:serenity@db:5432/serenity
+      SHOP_BUGS: ${SHOP_BUGS:-on}
+      SHOP_DB_SCHEMA: shop_main
+      INSTRUCTOR_KEY: ${INSTRUCTOR_KEY:-}
+    ports:
+      - "${SHOP_PORT:-8080}:8080"
+
+  # Эталонная копия по спецификации (без дефектов)
+  shop-ref:
+    <<: *shop
+    profiles: [ref, full]
+    environment:
+      DATABASE_URL: postgresql+psycopg://serenity:serenity@db:5432/serenity
+      SHOP_BUGS: "off"
+      SHOP_DB_SCHEMA: shop_ref
+      TRAINER: "0"
+      INSTRUCTOR_KEY: ${INSTRUCTOR_KEY:-}
+    ports:
+      - "${SHOP_REF_PORT:-8081}:8080"
+
+  # ── knowledge ──────────────────────────────────────────────────────
+  knowledge:
+    build:
+      context: knowledge
+      dockerfile: docker/backend.Dockerfile
+      args:
+        # "ml" - локальные эмбеддинги; "ml ocr" - + OCR сканов; "ml otel" - + OpenTelemetry
+        KNOWLEDGE_EXTRAS: ${KNOWLEDGE_EXTRAS:-ml}
+    image: workbench-knowledge:local
+    profiles: [core, local-llm, full]
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      # Выбор LLM: из .env или из окружения команды (make up-local задаёт ollama)
+      LLM_PROVIDER: ${LLM_PROVIDER:-}
+      LLM_MODEL: ${LLM_MODEL:-}
+      LLM_BASE_URL: ${LLM_BASE_URL:-}
+      # Ollama для knowledge: контейнер профиля local-llm или нативный на хосте
+      # (macOS: OLLAMA_URL=http://host.docker.internal:11434/v1 в .env)
+      OLLAMA_BASE_URL: ${OLLAMA_URL:-http://ollama:11434/v1}
+      LMSTUDIO_BASE_URL: ${LMSTUDIO_BASE_URL:-http://host.docker.internal:1234/v1}
+      STORAGE_DIR: /app/storage
+      DOCUMENTS_DIR: /app/documents
+      EVAL_DIR: /data/eval
+      # Документы для автозагрузки в пустую базу (по умолчанию - product-docs Serenity)
+      KNOWLEDGE_AUTOLOAD_DIR: /data/docs
+      KNOWLEDGE_AUTOLOAD_COLLECTION: ${KNOWLEDGE_COLLECTION:-serenity}
+      CORS_ORIGINS: http://localhost:${KNOWLEDGE_UI_PORT:-8501}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "${KNOWLEDGE_PORT:-8000}:8000"
+    volumes:
+      # SQLite и Chroma - в именованном томе: bind-mount на Docker Desktop
+      # (macOS/Windows) ломает файловые блокировки
+      - knowledge-storage:/app/storage
+      - knowledge-documents:/app/documents
+      - hf-cache:/data/hf-cache
+      - ${DOCS_DIR:-./product-docs}:/data/docs:ro
+      - ${EVAL_DIR_HOST:-./knowledge/eval}:/data/eval:ro
+      - ./knowledge/generators:/app/generators:ro
+      - ./knowledge/config/prices.yaml:/app/config/prices.yaml:ro
+
+  knowledge-ui:
+    <<: *knowledge-ui
+    profiles: [core, local-llm, full]
+    environment:
+      BACKEND_URL: http://knowledge:8000
+      API_AUTH_TOKEN: ${API_AUTH_TOKEN:-}
+    ports:
+      - "${KNOWLEDGE_UI_PORT:-8501}:8501"
+    depends_on:
+      knowledge:
+        condition: service_healthy
+
+  # MCP-сервер по Streamable HTTP: http://localhost:8765/mcp
+  # (stdio-вариант запускается на хосте: см. knowledge/README.md)
+  knowledge-mcp:
+    <<: *knowledge-ui
+    profiles: [full]
+    command: ["python", "-m", "knowledge_cli.mcp_server", "--transport", "http", "--host", "0.0.0.0", "--port", "8765"]
+    environment:
+      KNOWLEDGE_URL: http://knowledge:8000
+      API_AUTH_TOKEN: ${API_AUTH_TOKEN:-}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; socket.create_connection(('127.0.0.1', 8765), 3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    ports:
+      - "${KNOWLEDGE_MCP_PORT:-8765}:8765"
+    depends_on:
+      knowledge:
+        condition: service_healthy
+
+  # ── локальная LLM ──────────────────────────────────────────────────
+  ollama:
+    image: ollama/ollama:0.40.17
+    profiles: [local-llm, full]
+    restart: unless-stopped
+    ports:
+      - "${OLLAMA_PORT:-11434}:11434"
+    volumes:
+      - ollama-models:/root/.ollama
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+volumes:
+  serenity-db:
+  knowledge-storage:
+  knowledge-documents:
+  hf-cache:
+  ollama-models:

@@ -1,0 +1,50 @@
+[
+  {
+    "test": "serenity.ProfileTest.loyaltyPointsVisible",
+    "category": "код_автотеста",
+    "confidence": 1.0,
+    "root_cause": "Тест использует учетные данные (email/password), которые не являются валидными для текущего окружения или были изменены, что приводит к ожидаемому по контракту ответу 401 вместо 200.",
+    "evidence": "В методе @BeforeEach login() отправляется JSON {\"email\": \"anna@serenity.test\", \"password\": \"garden2026\"}, который возвращает 401 INVALID_CREDENTIALS. Контракт подтверждает, что 401 — это корректный ответ при неверных данных.",
+    "suggested_action": "Обновить тестовые данные (email/password) в методе login() на актуальные валидные учетные данные.",
+    "needs_human": false,
+    "draft_bug_title": null,
+    "incident": "INC-c38eb238",
+    "fingerprint": "6e95e36a1c5d3383"
+  },
+  {
+    "test": "serenity.CatalogTest.productCardHasNameField",
+    "category": "продукт",
+    "confidence": 1.0,
+    "root_cause": "Ответ API не содержит обязательного поля 'name', которое ожидается в карточке товара согласно логике теста.",
+    "evidence": "AssertionFailedError: в карточке товара нет поля name: {\"id\":\"SR-1001\",\"title\":\"Перчатки садовые хлопковые\",\"category\":\"Сад\",\"description\":\"Хлопковые перчатки с латексным покрытием ладони.\",\"price\":100.0,\"discount_price\":null,\"in_stock\":true,\"bulky\":false,\"reviews\":[]} ==> expected: <true> but was: <false>",
+    "suggested_action": "Проверить логику формирования JSON в сервисе каталога и убедиться, что поле 'name' включено в ответ для эндпоинта /catalog/products/{product_id}.",
+    "needs_human": false,
+    "draft_bug_title": "GET /catalog/products/{product_id}: отсутствует поле 'name' в ответе",
+    "incident": "INC-2af0ed71",
+    "fingerprint": "ee7611be3869092c"
+  },
+  {
+    "test": "serenity.CatalogTest.deliveryOptionsAvailable",
+    "category": "инфраструктура",
+    "confidence": 1.0,
+    "root_cause": "Невозможно установить соединение с целевым хостом (ConnectException).",
+    "evidence": "java.net.ConnectException при попытке обращения к http://localhost:1. Трейсбек указывает на ошибку на уровне сетевого стека (PlainHttpConnection.connectAsync).",
+    "suggested_action": "Проверить доступность сервиса по адресу localhost:1. Вероятно, сервис не запущен или порт закрыт.",
+    "needs_human": false,
+    "draft_bug_title": null,
+    "incident": "INC-270f3ebd",
+    "fingerprint": "0564bea9edb7efac"
+  },
+  {
+    "test": "serenity.ProfileTest.profileHasName",
+    "category": "код_автотеста",
+    "confidence": 1.0,
+    "root_cause": "Тест использует учетные данные, которые сервис отклоняет как неверные (401). Поскольку это происходит в методе @BeforeEach, а не в теле теста, но ошибка вызвана конкретными данными в коде теста, это классифицируется как код_автотеста.",
+    "evidence": "Метод login() в ProfileTest.java отправляет \"password\": \"garden2026\", что вызывает 401 INVALID_CREDENTIALS. Контракт подтверждает, что 401 — валидный ответ для неверных данных.",
+    "suggested_action": "Обновить пароль в тестовых данных в методе login() или использовать актуальные учетные данные из тестового окружения.",
+    "needs_human": false,
+    "draft_bug_title": null,
+    "incident": "INC-c38eb238",
+    "fingerprint": "f6e679cda41e4178"
+  }
+]

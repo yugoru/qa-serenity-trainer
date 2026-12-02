@@ -1,0 +1,12 @@
+# NVIDIA GPU для Ollama в контейнере (Linux, Windows + WSL2).
+# Нужен NVIDIA Container Toolkit (Linux) или свежий драйвер NVIDIA (Docker Desktop + WSL2).
+#   docker compose -f docker-compose.yml -f docker-compose.gpu.yml --profile local-llm up -d
+services:
+  ollama:
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]

@@ -1,0 +1,52 @@
+{
+  "llm": {
+    "provider": "ollama",
+    "base_url": null,
+    "model": "qwen2.5:7b-instruct",
+    "temperature": 0.0,
+    "max_tokens": 1024,
+    "timeout_seconds": 90.0,
+    "max_retries": 2
+  },
+  "embeddings": {
+    "provider": "local",
+    "model": "BAAI/bge-m3",
+    "api_base_url": "https://api.openai.com/v1",
+    "api_model": "text-embedding-3-small",
+    "batch_size": 16,
+    "normalize": true
+  },
+  "chunking": {
+    "chunk_size": 700,
+    "chunk_overlap": 100,
+    "code_chunk_lines": 60,
+    "code_overlap_lines": 10,
+    "generate_questions": false,
+    "questions_per_chunk": 2,
+    "enrich_chunks": false,
+    "detect_conflicts": false,
+    "generate_summaries": false
+  },
+  "retrieval": {
+    "mode": "hybrid",
+    "top_k": 5,
+    "score_threshold": null,
+    "rrf_k": 60,
+    "use_mmr": false,
+    "mmr_lambda": 0.5,
+    "mmr_candidates": 20,
+    "use_reranker": false,
+    "reranker_model": "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1",
+    "rerank_candidates": 20
+  },
+  "chat": {
+    "context_budget_chars": 8000,
+    "history_max_messages": 10,
+    "use_semantic_cache": false,
+    "cache_threshold": 0.97
+  },
+  "ocr": {
+    "engine": "easyocr",
+    "languages": ["ru", "en"]
+  }
+}
