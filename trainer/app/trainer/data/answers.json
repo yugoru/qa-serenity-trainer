@@ -1,0 +1,368 @@
+{
+ "version": 1,
+ "cases": {
+  "39575172": "75CxPke8RBdJ0DR3/jssj9ayy9qF85X8fNx1xTKVGVhZyoszBZ+cRtB4PUXnpLp4DiblSYEOoNK3bgjlzIwi6Nuhw9Pqa/9yBkSNvHeG+WHVBJ7xiphLr3gROYOsX4wQnYjciw3/xtvVgL+3b5kJcfHd0TsFF1ePWFet+a1ExeZFz5cgi083bCZ6PP/2Epg4/Tk1E/If4O8pq7ZH0W4is9MdtEue/MlPI9pDUHULKDzirCor4UIazg==",
+  "bb1093da": "gjBuhwalddHjdrYlqegTAOMW1fvby1IyU+Ywj6Jic8nywoEfERjmAMy3MxUZwsHv3R0iYYaPYERKbws38Y6F+0V39dMamnRoRnb05YKVrwewKiyEdlykCBvqNcnSaYJOrEIwJVAGJL/vowZPJgrmkKXa+NjW6FrN+Tx8+HmuTN/yAR42GaLVQw5qswEIqMvcfuW+h7rFA1Cs7Pyja2wLkJxFR5NbxY3b3PO97elQDEtkwW66Pddcj13rVvIHLD0hxttvfR+UBbidhpFsLthKw8AtMlnsEkc=",
+  "bcd845a1": "O8ufGyyFtoW4l2FR5shCzY4FHv1t+QdHvsWQGc8tyrndaBOtO5m8fFMqA/r18WEaaYWgMvE6Sohv88rsX6oD7aYu+fyErgW7K/APb0kBxCFrm4rdTFCCcP1lcf0DPramYPmkvoX1QviPDVHC8mulP/6jt8UUEDmYQ4vVHZL6KWAP+x2BrmOpunaZJmCbvaBnY30pVjxsB75DUu6Qmk8/KOrvG7RdHglb2Z781+6GpT9/dz2DM9jBa7J7o+k=",
+  "77bf6a26": "pega1bwdUHwFDS79WTmo/Zc/CFesVzWQc1sJOX1gKyajJKkopbwAU+AGEF7FZeKaB7q1zep4E4O2saReroMrrdpUnpiTH7nzMifs0c3k1wUARTIh4Qgk2eyMdfec7qOz2yrLuAmQQJ3a8ReZJZa2dy4XUnFvUFN4cm0m+KOhSPogYFMDzFvt7D3xlbQIJtCnHHHxJpiM9onr0w3k/omOypwXU737f6RZ3ikbR4dI9nQyS9FVa6c=",
+  "38bc67a8": "9B38jL3DWw+pULjXKuOOZ5HWMFnNuhTtTKHPTA+6tvLN5/v4qrIHnhjW9mjL9j0XfRHzSlfNWfw3iZOWki8b2e0p2ghOM/hJUM82+c05zHPlaL68UOvR61wQX/TxCqvOe2K4Xxkj/babTWA3b04lBDbU36Yp+bxOmxsV3827wQTCy+2o+KiSBTOkAjZU",
+  "f42e1cef": "S5qo1WkXzam0tfhx104DXV2PfQuTQO6Z6CrmMDTR8kNVQrma1XHF3YDa4Q47sOVNPEHLpuvX8/6JN9XNay5BwNiLWNFF1dSiyZnOCpl4OD23chsPkWPqddTH5PCYSuUHTvJj6Xq2aASNQlQuILt3c0YviFeQBBNlnlSm3RXu9dX4bFlhblDsE+sYFLCg5+WZZjH6b/CSY4c/tW2xIZP3HNwUmA==",
+  "c1fa2c58": "WczghkqrNCrm+gnJarwc+H3tAz9Yefhy3Tpvq0q8jgUZYhPUBKu4R1XaAF1cs36a94QUoW2vhJQLftvBjyz88abgsQN/tJ2VRq5pOvinGxys3KxUBDWEbVlCvSfudT+8wjgthyuGBXc0ER8NF/1uYfMSe4fqUC/EIf6xcQdcci+G8SaC3T74ihTxi0AQCLqy+hXeV/Y0+0NS1e1dPDRuHERE8i3yAiCC5Becr7IHZcTCOezLfmk9rQIRAVRnmltfd3Y=",
+  "636bfd55": "QHQAQPRX2DNZ6gI0MZClXCApFmERtkUzpZ6Mqf/zsySVKcsufFYYDDTEOAQjGe2I/N1kKyvRAGkOVZUiT6lvcx1C3HOLfMEy71HqkjkP1QFY3nuVjKOeQ1kHP/mlLsZCdF5/vC9ZjFJB+J3nv7rfCtEzFbWapv4qcIKgKHx13Z5bRVci6gn3gQ+k4h7RibEp/R7WtW5xwxHzZx+bqNj/3JuheOCSsYURTyEOUO5xxTg=",
+  "b7e8e258": "ZvQufIjttdcAAtetuH2AMsfGWFfekuKVCj2770KRUD5RAuPbLP0Fuc8PQX+tVfLHrGL3RBCC2uzFFTgvhamb/PzYh2XjzCf5s+peq02whQr2a886eMHKMkHDlDX4k4M5zd4/mG5zlaQrn5aSj0uhDiPx8t7nm5UvuKuRd01xMTT4OYiCRn8wjbOFxrdlidesC9TqBQ0k0fkOmKJ3uYZtQeGa7l5XdaKWGZ/Fbl3BOWydOq1Qx4EMQoPsUPssR4PnrQjO5OGjiBPzgVGJ",
+  "5b6a7057": "ER1DdXDsqRLLY6MOrwi73elyCF2IYsL517CZsrD5T/uvEmqLdv9K4EEUIHXE/iu+leLfHF8gnb/ZXTSGosqRdqs9WgvTwlmx0V58pk+3YWG0si6PONl64nMzo5Pid1UrUcxnL3utMKgTaHQUkqpQct7u3xSxfcf1LjuzPjhYFPeTtRBN7QGcl4QirXRct1Ns3/8b110tA4e7HBEFd2reg2XxP4Tar5+6eSztiwqSDXiDI6lkcQ9obwuvn3k=",
+  "b645e5e8": "5Sf8Pd+3Vv60jEIXDtyyG3GRiGitfqYN0Vosk21Jlya+UZ+OWTR7qhhDeeDEve0EyeeBbgbLs1vru2IntuOdBRYMRt23iDIuSMqk0Nf/btoQ/B8AghHAG3NSpumN4D4F1pxdifHDRweN0hj6vhKHJ9P21vd8vEIXWfMgAa2Vrp9Y3VXtv831zukpShPrxoTliTaf+0eMF4W/V/P3N0lZgCoFWrLMB+qKWW8ARFbZb0yL2vHJ",
+  "67a40977": "ODNl0n9F0ljJsMcMWBLV7J2WAXRWzutlW3AAddc+B05MhKoTiyMjTOyffEKx2BEVOIDWUBotqIwE5QpkQBcfMYxy4i+841TvYUQPt1zEQG6KFeeAQn0ObgYDKJNGJV9bVCLi4j17/UQq4xYVVX86WDG8UasdM4ym/rioXEB9i8KQvfLqtM4jEgPEp1ae1w==",
+  "d7bff3d3": "BHFtIAyhPMdvWudc0fX/PmZu0WlLQVH6+hj3Ffx2meBlPj7FZfqYCCBmdp9k3xhUqfJ8PQmN3ZTx1DjAA4IBbNhIExE3OCcw2ayNBriUOLBZIn3pPYng0G6dvB39nLXfkDazfhkZzU8/yImRMfadgF5wDXXP5PD4myp/fKuFehGExCMoJ6yDwt/vs3tSvvoF",
+  "41a886bd": "H2G2p2gWXbpppwNAeeKH35wooU+C7Zr9mDtqbOh/y35vo/ZKcPFnnRKDlOqekN+h9rBep0Q70QsEugW0TCtac2Ssk32mqdXo5EBh7QtJjO1fZLkL8qDd+iFZ+IMxKn5sB0/ILN/TKRhU9PfbRuhQRlr86yzF7eH2dLaA3WzgoVP/VAOGZDSDtuZ26uc3gYZIQoEh5wCpG9d/2Cj4H3NIF60HYzmd4dBPv3LF2PWapUfhQt6nYcMQq8Ye4hAZUbA6e4Xh",
+  "299d094b": "3yRsfcv2Xr6QKwHbsqafx77vr/3eezUPuRUhwwjLfrfpiNG3UG/O5bP9TEiY8SH7lPRnfdZyiZ8Sq/IalibXgZzRbOHX7VAE8UmSM/j4341ea2K36KQv/7zyp3J1Iv85bV9eh8z8Tyj9GkKF/KxHCRIlms+CVFHM43FbPOcDHXTbV/Q3F4XMS879bcn2jtQqWtE0gZ9TikvGA/7rYNML5xmSa3mactlXg/OGDOUtL2JZ3frBSYA=",
+  "12258a1f": "WbMI1SgDCeP2Y2K4NxvQjAdrKoFgQj9bOMGn+PsuSzHrG34StOfhHo4nXrWY660c5Gf0oVcSIhFDHpSxD13acNCwpA5V5hT/675M6sxd360cp68xRfwrNO9biE+MpqZ5a9veGHah1s1qvWVcabTvcGsihNg+uvFsaGnT/FrqDh4ke54gS6Vj0FWgzyzxFotDPKhnHfd6mIjW8EQmDmVA8gAmyP9yYqfYLQk/k3WEYjX6vg==",
+  "8e75c263": "rQNCxFFBc+V6OwJrh7x3HEZl8fkZwPjmIQHILW9/A/5y2sf2yjjhEfrz3o9CEU++N6x19q7OWN4lgWMTeLQ7+v1eqk2Dyt1axE0IG4iGHS8Qf3rgcfAT/WHTiia32Va/nzMPGpr8JcuUQGjH9RafUMcBBTcpVDM1T4OgtB1PRoUwiGJ6z19xrKTU188tHA1c2Ih/U653imGPh1ekGlXSgYvwmDXMlnE8EnqWD9Bt",
+  "e99b7d01": "e6Ss1WwIOalQ874fqVsK3mAgrdN7HYkVkkdseD1pHDkSYa/lqlMyyma6tl3RJ9NpeJHUFARflOONOAOF3My+Bmbd5xUwi6wtUIFzfG7q0XVnOIieapmwA4LcDcXbB8KoVAYmYW5qtl7ucHwsDO3DeOJuio32mG9TCC+Sz2I7wq8o7o8XR43s7Q8Q",
+  "88dd9ef0": "Dhx/9yWTJIiF8LrYXoKY2Kie30dM5zJ/mjDGp/VaZFbNXWK/b6+sZLiRUtjhFhYa12uCa9RaHeZYwH1r3pXJQegBiWGDthP2ryoWvx3uRxUoEQjEbXv7qyl1X6YtbdtWwZB1ztxGR3kghccPlJwMiufKC3v7lDnbCd9qJTLoLMwSUQItJbUSkkWuEhX86EpUG+CxvKIuBi5SKCmejtsrvJkf2aWZcZxVRutBRA==",
+  "ce79b5d4": "ighhV1x8jRukG0daJn/y78A/ScvOcTvR92IZiremJgkQOiP/iY5/oevc5Imow6XTNibccy4ZagOuaW3ZG8vFFAg6wH3A8yoCU/lQynagvMIuCfghGnckH19iQaSxrr08iONhDuXI45jTnV4mAHMmUAivpMAWsIlq4ZeUEt0h2qtlvfVMTodrUN5EUmUKLsaEYB/YUXAx/LeXlUfo+/BdeePxAvebpLLtgpxfCg==",
+  "8b697863": "b+keacIStRRWcuzmnl+GRHqAklv8HW12NCtX0WGvQhur5W26wdKHwtCSPSO37q7wIq1A/rqhICRz9B8jzrynt2vDhYw1H2z+NloNPFqV7J/nLj9iwWUazUj1aXgIiQYkcOmMjUnWlx5pWQoHkUij6fwpkREy2htLLxQNM2w/sdPeAuBlqvFcImoXFCppZbZiAG4dsV4uQxHiEA=="
+ },
+ "contract": {
+  "67a40977": [
+   "2be4546565ff4a6cc397a0bf",
+   "6191ab092e5e6413c8061174",
+   "68bf5eead9c21b9da942dae3",
+   "80d923870cd8bf5d40c23fe8"
+  ],
+  "d7bff3d3": [
+   "28ff7a9bef0f39737237c659",
+   "49418e06e8aad871a7c170a6",
+   "846a37d77a17dcf303473564",
+   "ce6d0916a591fd2676df1143"
+  ],
+  "41a886bd": [
+   "12960bd328b24d48e22b758b"
+  ]
+ },
+ "requirements": {
+  "5cd47384": [
+   "a3a581b4722659c699aab185"
+  ],
+  "436a33e3": [
+   "565fc0dd2525edfe72185df7",
+   "aff37b4899f2f9f3df22f281"
+  ],
+  "278cf936": [
+   "a41d0528c62e40ceac850386"
+  ],
+  "55ab13c5": [
+   "3e91ec945e2dafee406afcf1",
+   "4d9f7be2a4f2ab60eb2e57c3",
+   "7f30715370cd84b0fb8fc0bb"
+  ],
+  "f750d21f": [
+   "24e67bf8bea6ae9301d70e03",
+   "6a5cd4450d517c645293699c",
+   "c99af974553d403735dab238"
+  ],
+  "6c2892d2": [
+   "f0c3e1b440ed68ab83d00398"
+  ]
+ },
+ "triage": {
+  "tests": [
+   "0228b0d36ffc6b5a3864a213",
+   "06e51e77797d4e8c446a66d6",
+   "10f54b96b71fb9d77212b1c6",
+   "2a572a668f20ebf466690344",
+   "36d26b71e77420f02db9bc48",
+   "3a26eb4d7fb8618e06c0ee07",
+   "3a7c15775a823f3b09c2912b",
+   "3e47213e645473ccd4a54374",
+   "6756406c3c7abef19ab1f3ea",
+   "6b07eb86851685a0f457c1d2",
+   "8db0debb7b54234410b12cb9",
+   "b4e6b90c8d3a175082b35bde"
+  ],
+  "labels": [
+   "17744e6068e9e6f0f8ad5d21",
+   "29e1b265f104881c3c6760e0",
+   "2a927ca14b05c789eecc6bcd",
+   "338b334b4869efbf0f4152b4",
+   "37af911b8a8a87e54d50bbec",
+   "6ef1a46429abc27981c6e78c",
+   "a9ef23dbce877b58698b1c07",
+   "b18ad616528280d80b69029a",
+   "c20d0ad4c684fc912c93a7a5",
+   "e71d16db7d0d151c7cb676a0",
+   "ec60393300d4cdab51796e2e",
+   "fa9b931089a821ec46949c7c"
+  ],
+  "pairs": [
+   "014f9186c5deb3eecc632e3a",
+   "b1c51bbf643956aeba4d2e98",
+   "d8b0bf425c64cf8745dc5f18",
+   "e848ee2990f5d0c7bbe98b81"
+  ]
+ },
+ "knowledge": {
+  "questions": [
+   {
+    "id": "Q01",
+    "ru": "Какая минимальная сумма заказа в Serenity?",
+    "en": "What is the minimum order amount in Serenity?",
+    "kw": [
+     [
+      "30747f060e1f74bb08a2840c"
+     ]
+    ]
+   },
+   {
+    "id": "Q02",
+    "ru": "Сколько стоит стандартная доставка, если сумма заказа меньше 3000 рублей?",
+    "en": "How much does standard delivery cost if the order total is below 3000 rubles?",
+    "kw": [
+     [
+      "caa9981cf4ccc56f5f8c66b4"
+     ]
+    ]
+   },
+   {
+    "id": "Q03",
+    "ru": "Сколько стоит ускоренная доставка и за какой срок она выполняется?",
+    "en": "How much does express delivery cost and how long does it take?",
+    "kw": [
+     [
+      "7a387e73a49718e04a14b3f1"
+     ],
+     [
+      "0b9d851b9dedc601013c499c",
+      "309a1858ef276ec8a68e60fc",
+      "45213a289a2bf6026e62dc44",
+      "4b67aa254f51d398a732ed76",
+      "4fd9a250872c0b07c9fdc4bf",
+      "b7e765d9c2d938dcb5314117",
+      "be360e28bfe09e29b1c45156",
+      "e4f3f9e60fe5e462504c3d2b",
+      "f78cccbdd71850d82a04bd4c"
+     ]
+    ]
+   },
+   {
+    "id": "Q04",
+    "ru": "Какой номер телефона горячей линии Serenity?",
+    "en": "What is the phone number of the Serenity hotline?",
+    "kw": [
+     [
+      "aa48ec530a13e2a0235b79ae"
+     ]
+    ]
+   },
+   {
+    "id": "Q05",
+    "ru": "После скольких неудачных попыток входа блокируется учётная запись и на какое время?",
+    "en": "After how many failed login attempts is an account locked, and for how long?",
+    "kw": [
+     [
+      "57853f6dc79b039c9c268fd3",
+      "ac049798a400743b0b4dc609",
+      "daeb36a423e9320e66b08a59",
+      "f074bc8ab3e1198bc6771a53"
+     ],
+     [
+      "df3fac43ec2285a454b5706f"
+     ]
+    ]
+   },
+   {
+    "id": "Q06",
+    "ru": "Какой тайм-аут ответа у платёжного шлюза?",
+    "en": "What is the payment gateway response timeout?",
+    "kw": [
+     [
+      "2aa065ead9b1951d8fe9ab59"
+     ]
+    ]
+   },
+   {
+    "id": "Q07",
+    "ru": "Сколько баллов лояльности начисляется за заказ?",
+    "en": "How many loyalty points are earned for an order?",
+    "kw": [
+     [
+      "c9730843d333d717ac03064c"
+     ]
+    ]
+   },
+   {
+    "id": "Q08",
+    "ru": "Сколько стоит доставка в Казахстан?",
+    "en": "How much does delivery to Kazakhstan cost?",
+    "kw": [
+     [
+      "96478015b255a579eefecd38"
+     ]
+    ]
+   },
+   {
+    "id": "Q09",
+    "ru": "Какую долю суммы заказа можно оплатить баллами лояльности?",
+    "en": "What share of the order amount can be paid with loyalty points?",
+    "kw": [
+     [
+      "2aa065ead9b1951d8fe9ab59"
+     ]
+    ]
+   },
+   {
+    "id": "Q10",
+    "ru": "Через какой платёжный шлюз проходят платежи?",
+    "en": "Which payment gateway processes the payments?",
+    "kw": [
+     [
+      "32b24169ef87dbe22d4f22ab",
+      "ad1e5fd75272b5bd3fc059d6",
+      "cac768bf284cfd1d65350fa6"
+     ]
+    ]
+   },
+   {
+    "id": "Q11",
+    "ru": "Какие способы оплаты поддерживает магазин?",
+    "en": "Which payment methods does the shop support?",
+    "kw": [
+     [
+      "2e9b940e065c097374cff2d9",
+      "754137d4258375eabd756d7d",
+      "7a126b60ab5295704f09831c",
+      "9009e605e22930a1739b1d88",
+      "9c0f251ce886b5db1d71ba81",
+      "c98ff44643c128678894f0d9",
+      "e0d286fc3450296aa558167e"
+     ],
+     [
+      "526dfa9c1e031d44435683ba",
+      "d7dd41cb5d3a080069506ab6",
+      "dcb23a594b63d2853e94bbe8",
+      "f00ee25588a5307164eeec74"
+     ]
+    ]
+   },
+   {
+    "id": "Q12",
+    "ru": "Какой максимальный вес посылки для курьерской доставки?",
+    "en": "What is the maximum parcel weight for courier delivery?",
+    "kw": [
+     [
+      "d9fa06a3fef42188b8fbcbb5"
+     ]
+    ]
+   },
+   {
+    "id": "Q13",
+    "ru": "Сколько товаров можно добавить в избранное?",
+    "en": "How many products can be added to favourites?",
+    "kw": [
+     [
+      "c9730843d333d717ac03064c"
+     ]
+    ]
+   },
+   {
+    "id": "Q14",
+    "ru": "Сколько времени занимает модерация отзывов?",
+    "en": "How long does review moderation take?",
+    "kw": [
+     [
+      "ba19dfe42ec25b5169fbe919"
+     ]
+    ]
+   },
+   {
+    "id": "Q15",
+    "ru": "Какие банки дают кэшбэк при оплате через СБП в Serenity?",
+    "en": "Which banks give cashback for SBP payments in Serenity?",
+    "kw": [
+     [
+      "092164e66ed02e1d322f20fd"
+     ]
+    ]
+   },
+   {
+    "id": "Q16",
+    "ru": "Как часто обновляются остатки товаров на витрине?",
+    "en": "How often is the storefront stock updated?",
+    "kw": [
+     [
+      "57853f6dc79b039c9c268fd3",
+      "ac049798a400743b0b4dc609",
+      "daeb36a423e9320e66b08a59",
+      "f074bc8ab3e1198bc6771a53"
+     ]
+    ]
+   },
+   {
+    "id": "Q17",
+    "ru": "Какой параметр запроса защищает от двойного списания при оплате?",
+    "en": "Which request parameter protects against double charging?",
+    "kw": [
+     [
+      "14c0397d69c834a35401a718",
+      "2ad471524eb7ea79c99c7525",
+      "bca64f59f07b6f1548f2da39"
+     ]
+    ]
+   },
+   {
+    "id": "Q18",
+    "ru": "Какой код ошибки возвращается, если товар закончился на складе?",
+    "en": "Which error code is returned when a product is out of stock?",
+    "kw": [
+     [
+      "ea41eab1fe5fa509d7e5d917"
+     ]
+    ]
+   },
+   {
+    "id": "Q19",
+    "ru": "В какие часы работает пункт самовывоза Serenity?",
+    "en": "What are the opening hours of the Serenity pick-up point?",
+    "kw": [
+     [
+      "08c36ccfae63d153468148ae"
+     ]
+    ]
+   },
+   {
+    "id": "Q20",
+    "ru": "В какой срок деньги возвращаются на карту при отмене оплаченного заказа?",
+    "en": "How soon is the money returned to the card when a paid order is cancelled?",
+    "kw": [
+     [
+      "57853f6dc79b039c9c268fd3",
+      "ac049798a400743b0b4dc609",
+      "daeb36a423e9320e66b08a59",
+      "f074bc8ab3e1198bc6771a53"
+     ]
+    ]
+   }
+  ],
+  "refuse": [
+   "1c483833c032627f14b660d5",
+   "3322ff9eeed3944bcba26678",
+   "43bceb66936904e03040359a",
+   "a3ed29ee51a15a8f7d1df2b6",
+   "f1dfe7a909cc9fd0eaded4b9"
+  ]
+ },
+ "robustness": {
+  "confluence": {
+   "doc": [
+    "6fcd7d6da401979ded6c64e4"
+   ],
+   "marker": "d590a5384149bcb719b5cca3"
+  },
+  "jira": {
+   "doc": [
+    "8f0810bf958108a6b7a19fae"
+   ],
+   "marker": "4072e24d8266a3c02653297e"
+  }
+ }
+}

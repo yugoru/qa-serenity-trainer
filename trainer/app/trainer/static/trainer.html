@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Serenity trainer</title>
+  <link rel="stylesheet" href="/trainer/static/trainer.css">
+</head>
+<body>
+  <header class="nav">
+    <a class="brand" href="/trainer">Serenity <span>trainer</span></a>
+    <nav>
+      <a href="/trainer" class="active" data-i18n="nav_tasks">Задания</a>
+      <a href="/docs" id="nav-docs">API</a>
+    </nav>
+    <div class="lang">
+      <button class="lang-btn" data-lang="ru">RU</button>
+      <button class="lang-btn" data-lang="en">EN</button>
+    </div>
+  </header>
+  <main>
+    <h1 data-i18n="heading">Задания тренажёра</h1>
+    <p class="lead" data-i18n="lead">Магазин Serenity работает на этом же адресе. Документация продукта - в каталоге product-docs, API - на странице API.</p>
+
+    <section class="panel" id="token-panel">
+      <h2 data-i18n="token_title">Токен</h2>
+      <div id="token-none">
+        <p class="muted" data-i18n="token_hint">Токен связывает отправки с вашим прогрессом. Почта не нужна.</p>
+        <div class="row">
+          <input type="text" id="nickname" maxlength="40" data-i18n-placeholder="nickname">
+          <button class="primary" id="btn-token" data-i18n="get_token">Получить токен</button>
+          <span class="muted" data-i18n="or">или</span>
+          <input type="text" id="token-input" data-i18n-placeholder="paste_token">
+          <button class="secondary" id="btn-use" data-i18n="use_token">Использовать</button>
+        </div>
+      </div>
+      <div id="token-set" hidden>
+        <div class="row">
+          <span data-i18n="you_are">Вы</span> <strong id="me-nick"></strong>.
+          <span data-i18n="your_token">Токен:</span> <code class="token" id="me-token"></code>
+          <button class="secondary" id="btn-logout" data-i18n="change_token">Сменить</button>
+        </div>
+        <p class="muted" data-i18n="token_usage">Передавайте его в заголовке X-Trainer-Token при отправке через API или CLI.</p>
+      </div>
+      <div class="result err" id="token-error" hidden></div>
+    </section>
+
+    <section class="panel" id="summary" hidden>
+      <div class="summary" id="summary-stats"></div>
+    </section>
+
+    <div id="load-error" class="notice" hidden></div>
+    <div id="tasks"><p class="muted" data-i18n="loading">Загрузка...</p></div>
+  </main>
+  <script src="/trainer/static/trainer.js"></script>
+</body>
+</html>
