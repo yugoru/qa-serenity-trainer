@@ -23,6 +23,8 @@ const UI = {
     category_accuracy: "Точность категорий", grouping_f1: "Группировка (F1)", grouping_precision: "Точность пар",
     grouping_recall: "Полнота пар", accuracy: "Точность ответов", refusal_rate: "Доля отказов на ловушках",
     tests_matched: "Тестов сопоставлено", trace: "Трейс", docs_counted: "Засчитано документов",
+    choose_file: "Выбрать файл", no_file: "файл не выбран", short_cat: "категории", short_acc: "ответы",
+    short_ref: "отказы",
   },
   en: {
     nav_tasks: "Tasks", heading: "Trainer tasks",
@@ -46,6 +48,8 @@ const UI = {
     category_accuracy: "Category accuracy", grouping_f1: "Grouping (F1)", grouping_precision: "Pair precision",
     grouping_recall: "Pair recall", accuracy: "Answer accuracy", refusal_rate: "Refusal rate on traps",
     tests_matched: "Tests matched", trace: "Trace", docs_counted: "Documents credited",
+    choose_file: "Choose a file", no_file: "no file chosen", short_cat: "categories", short_acc: "answers",
+    short_ref: "refusals",
   },
 };
 
@@ -133,10 +137,22 @@ function progressText(task) {
   const p = task.progress;
   if (p.total !== undefined) return p.done + " / " + p.total;
   if (p.best) {
-    const keys = task.id === "triage" ? ["category_accuracy", "grouping_f1"] : ["accuracy", "refusal_rate"];
-    return keys.map((k) => p.best[k]).join(" / ");
+    if (task.id === "triage") return t("short_cat") + " " + p.best.category_accuracy + ", F1 " + p.best.grouping_f1;
+    return t("short_acc") + " " + p.best.accuracy + ", " + t("short_ref") + " " + p.best.refusal_rate;
   }
   return "";
+}
+
+function filePicker(accept, onPick) {
+  const input = el("input", { type: "file", accept: accept, hidden: "" });
+  const name = el("span", { class: "muted", text: t("no_file") });
+  const btn = el("button", { class: "secondary", type: "button", text: t("choose_file") });
+  btn.addEventListener("click", () => input.click());
+  input.addEventListener("change", () => {
+    name.textContent = input.files[0] ? input.files[0].name : t("no_file");
+    if (onPick && input.files[0]) onPick(input.files[0]);
+  });
+  return { input, node: el("span", { class: "row" }, input, btn, name) };
 }
 
 function resultBox() { return el("div", { class: "result", hidden: "" }); }
@@ -171,8 +187,7 @@ function describeResult(taskId, r) {
 
 function jsonForm(task) {
   const area = el("textarea", { spellcheck: "false", "aria-label": t("submit_json") });
-  const file = el("input", { type: "file", accept: ".json,application/json" });
-  file.addEventListener("change", async () => { if (file.files[0]) area.value = await file.files[0].text(); });
+  const picker = filePicker(".json,application/json", async (f) => { area.value = await f.text(); });
   const box = resultBox();
   const btn = el("button", { class: "primary", text: t("submit") });
   btn.addEventListener("click", async () => {
@@ -189,12 +204,13 @@ function jsonForm(task) {
     } catch (e) { showResult(box, false, e.message); }
     btn.disabled = false; btn.textContent = t("submit");
   });
-  return el("div", {}, area, el("div", { class: "row" }, el("label", { class: "muted", text: t("load_file") + ": " }), file, btn), box);
+  return el("div", {}, area, el("div", { class: "row" }, el("label", { class: "muted", text: t("load_file") + ": " }), picker.node, btn), box);
 }
 
 function allureForm() {
   const name = el("input", { type: "text", placeholder: t("test_fullname") });
-  const file = el("input", { type: "file", accept: ".zip,application/zip" });
+  const picker = filePicker(".zip,application/zip");
+  const file = picker.input;
   const box = resultBox();
   const btn = el("button", { class: "primary", text: t("submit") });
   btn.addEventListener("click", async () => {
@@ -212,7 +228,7 @@ function allureForm() {
     btn.disabled = false; btn.textContent = t("submit");
   });
   return el("div", {}, el("h3", { text: t("allure_title") }),
-    el("div", { class: "row" }, name, el("label", { class: "muted", text: t("archive") + ": " }), file, btn), box);
+    el("div", { class: "row" }, name, el("label", { class: "muted", text: t("archive") + ": " }), picker.node, btn), box);
 }
 
 function bughuntProgress(task) {
