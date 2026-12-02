@@ -10,7 +10,7 @@ QA.GURU AI Workbench - набор инструментов и тренажер �
 
 ![Python 3.12](https://img.shields.io/badge/python-3.12-3776ab)
 ![Docker Compose](https://img.shields.io/badge/docker-compose-2496ed)
-![MCP 2026-07-28](https://img.shields.io/badge/MCP-2026--07--28-6b4fbb)
+![MCP](https://img.shields.io/badge/MCP-2025--11--25%20%7C%202026--07--28-6b4fbb)
 ![OpenTelemetry GenAI](https://img.shields.io/badge/OpenTelemetry-GenAI-f5a800)
 ![License: MIT](https://img.shields.io/badge/license-MIT-green)
 
@@ -264,13 +264,15 @@ uv run knowledge generate checklist --set feature="Экран регистрац
 
 Агенты (Claude Code, Cursor и другие MCP-клиенты) получают доступ к документам
 проекта через три инструмента только для чтения: `search_docs`, `get_chunk`,
-`list_collections`. Сервер на официальном Python SDK MCP 2.x, транспорты stdio и
-Streamable HTTP; работает поверх REST API knowledge, поэтому стек должен быть поднят.
+`list_collections`. Сервер на официальном Python SDK MCP 2.3, транспорты stdio и
+Streamable HTTP; версия протокола согласуется с клиентом: Claude Code, Cursor и
+Inspector договариваются о 2025-11-25 (рукопожатие initialize), клиенты новой
+спецификации - о 2026-07-28; работает поверх REST API knowledge, поэтому стек должен быть поднят.
 
 **Claude Code**, stdio:
 
 ```bash
-claude mcp add --transport stdio --env KNOWLEDGE_URL=http://localhost:8000 workbench-knowledge \
+claude mcp add --transport stdio workbench-knowledge --env KNOWLEDGE_URL=http://localhost:8000 \
   -- uv run --directory /абсолютный/путь/к/qaguru-ai-workbench/knowledge knowledge-mcp
 ```
 

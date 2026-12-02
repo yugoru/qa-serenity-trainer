@@ -11,7 +11,9 @@
     knowledge-mcp                                   # stdio (по умолчанию)
     knowledge-mcp --transport http --port 8765      # Streamable HTTP, /mcp
 
-Реализация - официальный Python SDK MCP (пакет mcp 2.x, MCPServer).
+Реализация - официальный Python SDK MCP (пакет mcp 2.x, MCPServer). Версия
+протокола согласуется с клиентом: клиентам с рукопожатием initialize (Claude Code,
+Cursor, MCP Inspector) - 2025-11-25, клиентам с server/discover - 2026-07-28.
 """
 
 from __future__ import annotations
@@ -32,7 +34,14 @@ INSTRUCTIONS = (
     "В ответе ссылайтесь на source_path и chunk_id."
 )
 
-mcp = MCPServer("workbench-knowledge", instructions=INSTRUCTIONS)
+try:
+    from importlib.metadata import version as _version
+
+    SERVER_VERSION = _version("workbench-knowledge")
+except Exception:  # запуск из исходников без установки пакета
+    SERVER_VERSION = "1.0.0"
+
+mcp = MCPServer("workbench-knowledge", version=SERVER_VERSION, instructions=INSTRUCTIONS)
 _client: KnowledgeClient | None = None
 
 

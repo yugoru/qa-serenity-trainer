@@ -105,16 +105,18 @@ uv run knowledge ask --batch "http://localhost:8080/trainer/api/tasks/knowledge/
 ## MCP-сервер
 
 Инструменты (только чтение): `search_docs(query, top_k=5, collection=None, mode="hybrid")`,
-`get_chunk(chunk_id)`, `list_collections()`. Сервер - официальный Python SDK MCP 2.x
-(спецификация 2026-07-28), транспорты stdio и Streamable HTTP; работает поверх REST API,
-поэтому backend должен быть запущен.
+`get_chunk(chunk_id)`, `list_collections()`. Сервер - официальный Python SDK MCP 2.3
+(имя `workbench-knowledge`, версия пакета), транспорты stdio и Streamable HTTP; работает
+поверх REST API, поэтому backend должен быть запущен. Версия протокола согласуется
+с клиентом: с Claude Code, Cursor и MCP Inspector (рукопожатие `initialize`) -
+2025-11-25, с клиентами спецификации 2026-07-28 (`server/discover`) - 2026-07-28.
 
 ### Claude Code
 
 stdio (сервер запускает сам Claude Code):
 
 ```bash
-claude mcp add --transport stdio --env KNOWLEDGE_URL=http://localhost:8000 workbench-knowledge \
+claude mcp add --transport stdio workbench-knowledge --env KNOWLEDGE_URL=http://localhost:8000 \
   -- uv run --directory /абсолютный/путь/к/knowledge knowledge-mcp
 ```
 
