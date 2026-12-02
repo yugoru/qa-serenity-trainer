@@ -4,8 +4,9 @@ verdicts.json - список вердиктов (поля analyzer/schema.py:Ver
 incident (id инцидента: у падений одной первопричины он общий)
 и fingerprint (отпечаток падения для сравнения прогонов и кэша).
 
-Трекер (TRACKER): none - только issues.json; serenity / http - POST
-черновика JSON-ом на ISSUES_URL; jira - Jira REST API v2 (JIRA_URL,
+Трекер (TRACKER): none - только issues.json; serenity - POST /trainer/api/issues
+тренажёра с заголовком X-Trainer-Token (TRAINER_TOKEN); http - POST черновика
+JSON-ом на ISSUES_URL; jira - Jira REST API v2 (JIRA_URL,
 JIRA_PROJECT, JIRA_USER, JIRA_TOKEN). Черновики заводятся только по флагу
 --file-issues, после того как человек посмотрел triage.md.
 """
@@ -207,6 +208,19 @@ def build_issues(groups: dict) -> list[dict]:
     return issues
 
 
+def serenity_issue(issue: dict) -> dict:
+    """Черновик в формате тренажёра Serenity: POST /trainer/api/issues."""
+    return {
+        "title": issue["title"][:200],
+        "description": issue["body"],
+        "labels": issue["labels"],
+        "status": "draft",
+        "source": "ai-triage",
+        "test": issue["tests"][0] if issue.get("tests") else None,
+        "incident": issue.get("incident"),
+    }
+
+
 def file_issues(issues: list[dict], config: Config) -> list[str]:
     """Завести черновики в трекер. Ошибка одного не блокирует остальные."""
     log: list[str] = []
@@ -231,6 +245,17 @@ def file_issues(issues: list[dict], config: Config) -> list[str]:
                     timeout=15,
                 )
                 target = config.jira_url
+            elif config.tracker == "serenity":
+                if not config.trainer_token:
+                    return ["TRACKER=serenity: задайте TRAINER_TOKEN (токен тренажёра, "
+                            "POST /trainer/token)"]
+                resp = requests.post(
+                    config.issues_url,
+                    json=serenity_issue(issue),
+                    headers={"X-Trainer-Token": config.trainer_token},
+                    timeout=15,
+                )
+                target = config.issues_url
             else:
                 if not config.issues_url:
                     return ["TRACKER=http: задайте ISSUES_URL"]

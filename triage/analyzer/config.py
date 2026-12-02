@@ -78,6 +78,7 @@ class Config:
     jira_project: str
     jira_user: str
     jira_token: str
+    trainer_token: str
     out_dir: Path
     cache_path: Path
     prices_path: Path
@@ -144,6 +145,7 @@ def load_config(env: dict[str, str] | None = None) -> Config:
         jira_project=env.get("JIRA_PROJECT") or "",
         jira_user=env.get("JIRA_USER") or "",
         jira_token=env.get("JIRA_TOKEN") or "",
+        trainer_token=env.get("TRAINER_TOKEN") or "",
         out_dir=_path(env.get("TRIAGE_OUT") or "output"),
         cache_path=_path(env.get("TRIAGE_CACHE") or ".triage-cache/verdicts.json"),
         prices_path=_path(env.get("PRICES_FILE") or "../knowledge/config/prices.yaml"),
