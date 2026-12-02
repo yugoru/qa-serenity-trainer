@@ -8,6 +8,7 @@ http://localhost:8000). Команды:
     knowledge search "минимальная сумма заказа" [--top-k 5] [--mode hybrid]
     knowledge ask "Сколько длится блокировка после 5 неудачных входов?"
     knowledge ask --batch questions.json --out answers.json
+    knowledge ask --batch "$TRAINER/trainer/api/tasks/knowledge/questions" --out a.json
     knowledge eval serenity                 # набор из каталога EVAL_DIR backend
     knowledge eval my-set.yaml --out report.md
     knowledge trace list
@@ -143,8 +144,21 @@ def cmd_search(client: KnowledgeClient, args: argparse.Namespace) -> int:
 # ── ask ──────────────────────────────────────────────────────────────
 
 
-def _load_questions(path: Path) -> list[dict]:
-    data = json.loads(path.read_text(encoding="utf-8"))
+def _load_questions(source: str) -> list[dict]:
+    """questions.json или URL, который отдаёт такой же JSON (например, вопросы тренажёра)."""
+    if source.startswith(("http://", "https://")):
+        import httpx
+
+        try:
+            response = httpx.get(source, timeout=30)
+            response.raise_for_status()
+        except httpx.HTTPError as exc:
+            raise KnowledgeError(f"Не удалось получить вопросы: {exc}") from exc
+        data = response.json()
+        path = source
+    else:
+        data = json.loads(Path(source).read_text(encoding="utf-8"))
+        path = source
     if isinstance(data, dict):
         data = data.get("questions", [])
     questions = []
@@ -159,7 +173,7 @@ def _load_questions(path: Path) -> list[dict]:
 
 def cmd_ask(client: KnowledgeClient, args: argparse.Namespace) -> int:
     if args.batch:
-        questions = _load_questions(Path(args.batch))
+        questions = _load_questions(args.batch)
         answers = []
         for number, item in enumerate(questions, start=1):
             print(f"[{number}/{len(questions)}] {item['question'][:70]}", file=sys.stderr)
@@ -365,7 +379,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("ask", help="вопрос ассистенту (по документам)")
     p.add_argument("question", nargs="?")
-    p.add_argument("--batch", help="questions.json: [{id, question}]")
+    p.add_argument("--batch", help="questions.json ([{id, question}]) или URL с таким JSON")
     p.add_argument("--out", help="файл результата (для --batch - answers.json)")
     p.add_argument("--collection")
     p.add_argument("--no-rag", action="store_true", help="спросить модель без документов")
