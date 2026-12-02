@@ -17,7 +17,7 @@
 ### INC-c38eb238: Тест использует учетные данные (email/password), которые не являются валидными для текущего окружения или были изменены, что приводит к ожидаемому по контракту ответу 401 вместо 200.
 - тесты (2): serenity.ProfileTest.loyaltyPointsVisible, serenity.ProfileTest.profileHasName
 - уверенность: 1.00
-- улики: В методе @BeforeEach login() отправляется JSON {"email": "anna@serenity.test", "password": "garden2026"}, который возвращает 401 INVALID_CREDENTIALS. Контракт подтверждает, что 401 — это корректный ответ при неверных данных.
+- улики: В методе @BeforeEach login() отправляется JSON {"email": "anna@serenity.test", "password": "garden2026"}, который возвращает 401 INVALID_CREDENTIALS. Контракт подтверждает, что 401 - это корректный ответ при неверных данных.
 - действие: Обновить тестовые данные (email/password) в методе login() на актуальные валидные учетные данные.
 
 ## инфраструктура - причин: 1
