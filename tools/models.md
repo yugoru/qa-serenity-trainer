@@ -48,7 +48,7 @@ RAM / VRAM / диск и предлагает модель под ваше же�
 |---|---|
 | Linux + NVIDIA | NVIDIA Container Toolkit, затем `docker compose -f docker-compose.yml -f docker-compose.gpu.yml --profile local-llm up -d`; проверка: `docker compose logs ollama \| grep -i gpu` |
 | Windows + NVIDIA | Docker Desktop на WSL2 и свежий драйвер NVIDIA; тот же override `docker-compose.gpu.yml` |
-| macOS Apple Silicon | Docker не видит Metal: ставьте Ollama нативно (`brew install ollama` или установщик), `ollama pull qwen2.5:7b-instruct`, в `.env` - `LLM_PROVIDER=ollama`; knowledge в Docker ходит на хост через `LLM_BASE_URL=http://host.docker.internal:11434/v1`, triage - на `localhost:11434` |
+| macOS Apple Silicon | Docker не видит Metal: ставьте Ollama нативно (`brew install ollama` или установщик), `ollama pull qwen2.5:7b-instruct`, в `.env` - `LLM_PROVIDER=ollama`; knowledge в Docker ходит на хост через `OLLAMA_URL=http://host.docker.internal:11434/v1` в `.env`, triage - на `localhost:11434` сам |
 | AMD (Linux) | образ `ollama/ollama:<версия>-rocm` и проброс `/dev/kfd`, `/dev/dri`; поддерживаются не все карты |
 | Без GPU | работает: 3B - быстро, 7B - десятки секунд на ответ; при нехватке RAM - облачный провайдер |
 

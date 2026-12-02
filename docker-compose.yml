@@ -91,7 +91,9 @@ services:
       LLM_PROVIDER: ${LLM_PROVIDER:-}
       LLM_MODEL: ${LLM_MODEL:-}
       LLM_BASE_URL: ${LLM_BASE_URL:-}
-      OLLAMA_BASE_URL: http://ollama:11434/v1
+      # Ollama для knowledge: контейнер профиля local-llm или нативный на хосте
+      # (macOS: OLLAMA_URL=http://host.docker.internal:11434/v1 в .env)
+      OLLAMA_BASE_URL: ${OLLAMA_URL:-http://ollama:11434/v1}
       LMSTUDIO_BASE_URL: ${LMSTUDIO_BASE_URL:-http://host.docker.internal:1234/v1}
       STORAGE_DIR: /app/storage
       DOCUMENTS_DIR: /app/documents
