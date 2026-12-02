@@ -239,8 +239,11 @@ def test_trackers(monkeypatch):
     class Response:
         status_code = 201
 
-    def fake_post(url, json=None, auth=None, timeout=None):
+    sent_headers = []
+
+    def fake_post(url, json=None, auth=None, timeout=None, headers=None):
         sent.append((url, json, auth))
+        sent_headers.append(headers)
         return Response()
 
     monkeypatch.setattr("analyzer.export.requests.post", fake_post)
@@ -251,8 +254,16 @@ def test_trackers(monkeypatch):
     assert "TRACKER=none" in file_issues(issues, config)[0] and not sent
 
     config = load_config({"TRACKER": "serenity", "BASE_URL": "http://shop:8080"})
+    assert "TRAINER_TOKEN" in file_issues(issues, config)[0]
+    config = load_config({"TRACKER": "serenity", "BASE_URL": "http://shop:8080",
+                          "TRAINER_TOKEN": "st-1"})
     file_issues(issues, config)
-    assert sent[-1][0] == "http://shop:8080/trainer/api/issues"
+    url, payload, _ = sent[-1]
+    assert url == "http://shop:8080/trainer/api/issues"
+    assert sent_headers[-1] == {"X-Trainer-Token": "st-1"}
+    assert payload["status"] == "draft" and payload["source"] == "ai-triage"
+    assert payload["incident"] == "INC-1" and payload["test"] == "t"
+    assert payload["description"].startswith("Затронутые тесты")
 
     config = load_config({"TRACKER": "jira", "JIRA_URL": "https://jira.example",
                           "JIRA_PROJECT": "QA", "JIRA_USER": "u", "JIRA_TOKEN": "t"})

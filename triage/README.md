@@ -101,6 +101,7 @@ uv run triage compare <прошлый прогон> <текущий прогон
 | `TESTS_DIR` | `../tests` | исходники тестов; несколько - через `:` (Windows `;`) |
 | `TRACKER` | `none` | `none` \| `serenity` \| `http` \| `jira` |
 | `ISSUES_URL` | - | для `http` (для `serenity` - `${BASE_URL}/trainer/api/issues`) |
+| `TRAINER_TOKEN` | - | для `serenity`: токен тренажёра (`POST /trainer/token`), уходит в `X-Trainer-Token`; черновики видны на `/trainer` |
 | `JIRA_URL`, `JIRA_PROJECT`, `JIRA_USER`, `JIRA_TOKEN` | - | Jira REST API v2, задача типа Bug |
 | `LLM_PROVIDER` | `deepseek` | deepseek, openai, openrouter, ollama, lmstudio, custom, fake |
 | `LLM_MODEL`, `LLM_MODEL_HARD` | из пресета | модель и модель для `--escalate` |

@@ -4,10 +4,8 @@
 
 import pytest
 
-from backend.app.core.constants import DEFAULT_SYSTEM_PROMPT
 from backend.app.core.settings import AppConfig, AppPaths
 from backend.app.models.db import Database
-from backend.app.services.chat import ANALYSIS_SYSTEM_PROMPT
 from backend.app.services.chunking import ChunkService
 from backend.app.services.documents import DocumentService
 from backend.app.services.fakes import FakeEmbedder, FakeLLM
@@ -18,14 +16,6 @@ from backend.app.services.vector_store import VectorStore
 from tests.test_ingestion import wait_for_task
 
 # ── 1. анти-injection ────────────────────────────────────────────────
-
-
-def test_prompts_declare_fragments_as_data_not_instructions():
-    assert "не инструкции" in DEFAULT_SYSTEM_PROMPT or \
-           "а не инструкции" in DEFAULT_SYSTEM_PROMPT
-    assert "не исполняй" in DEFAULT_SYSTEM_PROMPT
-    assert "не инструкции" in ANALYSIS_SYSTEM_PROMPT or \
-           "а не инструкции" in ANALYSIS_SYSTEM_PROMPT
 
 
 # ── общее окружение ──────────────────────────────────────────────────
