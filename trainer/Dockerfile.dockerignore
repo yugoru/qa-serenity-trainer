@@ -1,0 +1,7 @@
+*
+!trainer/pyproject.toml
+!trainer/uv.lock
+!trainer/app
+!product-docs/openapi.yaml
+**/__pycache__
+**/.venv

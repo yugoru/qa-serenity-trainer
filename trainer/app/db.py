@@ -23,7 +23,7 @@ def make_engine(url: str, schema: str) -> Engine:
     )
 
 
-def migrate(engine: Engine, schema: str) -> list[str]:
+def migrate(engine: Engine, schema: str, migrations_dir: Path = MIGRATIONS_DIR) -> list[str]:
     """Apply pending migrations; safe to call from several processes at once."""
     applied_now: list[str] = []
     with engine.begin() as conn:
@@ -34,7 +34,7 @@ def migrate(engine: Engine, schema: str) -> list[str]:
             "CREATE TABLE IF NOT EXISTS schema_version (name text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())"
         )
         done = {r[0] for r in conn.execute(text("SELECT name FROM schema_version"))}
-        for path in sorted(MIGRATIONS_DIR.glob("*.sql")):
+        for path in sorted(migrations_dir.glob("*.sql")):
             if path.name in done:
                 continue
             conn.exec_driver_sql(path.read_text(encoding="utf-8"))

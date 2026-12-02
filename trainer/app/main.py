@@ -12,8 +12,8 @@ from sqlalchemy import text
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from .api.shop import router as shop_router
-from .api.trainer import internal, test_api
-from .config import Settings, load_settings
+from .api.hooks import internal, test_api
+from .config import InstanceConfig, Settings, load_settings
 from .core import Shop, build_shop, current_request
 from .db import migrate
 from .errors import ApiError, error_body, error_response, message, request_lang, validation_error
@@ -29,11 +29,11 @@ def _ensure_seeded(shop: Shop) -> None:
             seed(conn, datetime.now(UTC))
 
 
-def create_instance_app(shop: Shop) -> FastAPI:
+def create_instance_app(shop: Shop, *, force_test_api: bool = False) -> FastAPI:
     app = FastAPI(title="Serenity", openapi_url=None, docs_url=None, redoc_url=None)
     app.state.shop = shop
     app.include_router(shop_router)
-    if shop.settings.test_api:
+    if shop.settings.test_api or force_test_api:
         app.include_router(test_api)
     app.include_router(internal)
 
@@ -85,7 +85,24 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             log.info("instance %s: applied migrations %s", shop.name, applied)
         _ensure_seeded(shop)
     primary = create_instance_app(shops[0])
+    if settings.trainer:
+        _attach_trainer(primary, settings)
     for shop in shops[1:]:
         primary.mount(f"/instances/{shop.name}", create_instance_app(shop))
     log.info("instances: %s", ", ".join(f"{s.name}({s.config.schema})" for s in shops))
     return primary
+
+
+def _attach_trainer(primary: FastAPI, settings: Settings) -> None:
+    """Task server. Replays run on two private instances that are not reachable over HTTP."""
+    from .trainer.api import install
+    from .trainer.service import Trainer
+
+    pair = []
+    for name, profile in (("replay_on", "on"), ("replay_off", "off")):
+        shop = build_shop(InstanceConfig(name, profile, f"shop_{name}"), settings)
+        migrate(shop.engine, shop.config.schema)
+        _ensure_seeded(shop)
+        pair.append((shop, create_instance_app(shop, force_test_api=True)))
+    primary.state.trainer = Trainer(settings.database_url, pair[0], pair[1])
+    install(primary)

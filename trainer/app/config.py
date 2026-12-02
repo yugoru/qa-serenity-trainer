@@ -9,6 +9,7 @@ SHOP_INSTANCES   optional list "name=on|off,..." - several instances in one
                  "/instances/<name>/"
 SHOP_DB_SCHEMA   schema of the primary instance (default: shop_<name>)
 DATABASE_URL     SQLAlchemy URL of the Postgres database
+TRAINER          1 (default) serves the task server at /trainer and the API docs at /docs
 """
 
 from __future__ import annotations
@@ -36,6 +37,7 @@ class Settings:
     instructor_key: str | None
     warehouse_latency_ms: int
     disabled_keys: frozenset[str]
+    trainer: bool = True
 
 
 def _profile(value: str, source: str) -> str:
@@ -77,4 +79,5 @@ def load_settings() -> Settings:
         instructor_key=env.get("INSTRUCTOR_KEY") or None,
         warehouse_latency_ms=int(env.get("WAREHOUSE_LATENCY_MS", "200")),
         disabled_keys=frozenset(k.strip() for k in env.get("SHOP_VARIANTS_DISABLE", "").split(",") if k.strip()),
+        trainer=env.get("TRAINER", "1").strip().lower() not in ("0", "false", "no", "off"),
     )

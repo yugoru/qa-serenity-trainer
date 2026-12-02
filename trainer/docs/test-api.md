@@ -1,6 +1,7 @@
 # Serenity trainer: test API and seed data
 
-The product API is described in `product-docs/openapi.yaml` (v2.9.1).
+The product API is described in `product-docs/openapi.yaml` (v2.9.1) and served as
+Swagger UI at `/docs` (RU) and `/docs/en`. Tasks: `/trainer`, see `tasks.md`.
 The endpoints below are **not** part of the product: they exist only in the
 trainer so that tests can control time, data and the payment gateway. They are
 enabled by default; set `TRAINER_TEST_API=0` to switch them off.
@@ -89,3 +90,5 @@ Without `SHOP_INSTANCES` there is one instance `main`, its profile is taken from
 | `SHOP_DB_SCHEMA` | `shop_<name>` | schema of the primary instance |
 | `TRAINER_TEST_API` | `1` | `0` hides `/trainer/test-api` |
 | `WAREHOUSE_LATENCY_MS` | `200` | simulated warehouse round trip at checkout |
+| `TRAINER` | `1` | `0` turns off the task server (`/trainer`, `/docs`) |
+| `PRODUCT_DOCS_DIR` | repo `product-docs/` | where `openapi.yaml` for `/docs` is read from (`/srv/product-docs` in the image) |

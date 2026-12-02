@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="{{LANG}}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Serenity API 2.9.1</title>
+  <link rel="stylesheet" href="/trainer/static/swagger/swagger-ui.css">
+  <link rel="stylesheet" href="/trainer/static/trainer.css">
+  <style>
+    body { margin: 0; background: #fff; }
+    .swagger-ui .topbar { display: none; }
+  </style>
+</head>
+<body>
+  <header class="nav">
+    <a class="brand" href="/trainer">Serenity <span>trainer</span></a>
+    <nav>
+      <a href="/trainer" data-i18n="tasks">Задания</a>
+      <a href="/docs" class="active">API</a>
+    </nav>
+    <div class="lang">
+      <a href="/docs" class="lang-btn" id="lang-ru">RU</a>
+      <a href="/docs/en" class="lang-btn" id="lang-en">EN</a>
+    </div>
+  </header>
+  <div id="swagger"></div>
+  <script src="/trainer/static/swagger/swagger-ui-bundle.js"></script>
+  <script>
+    const lang = "{{LANG}}";
+    document.getElementById("lang-" + lang).classList.add("active");
+    try { localStorage.setItem("serenity.lang", lang); } catch (e) {}
+    if (lang === "en") document.querySelector('[data-i18n="tasks"]').textContent = "Tasks";
+    window.ui = SwaggerUIBundle({
+      url: "/trainer/openapi.json?lang=" + lang,
+      dom_id: "#swagger",
+      deepLinking: true,
+      defaultModelsExpandDepth: -1,
+      docExpansion: "list",
+      tryItOutEnabled: false,
+    });
+  </script>
+</body>
+</html>
