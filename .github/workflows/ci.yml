@@ -98,7 +98,7 @@ jobs:
           cache-to: type=gha,mode=max,scope=${{ matrix.name }}
 
   # Тренажёр из исходников + эталонные тесты tests/: на чистой сборке (SHOP_BUGS=off)
-  # всё зелёное, на сборке с дефектами (on) есть падения.
+  # всё зелёное, на сборке с дефектами (on) красные ровно 3 эталонных теста.
   smoke:
     runs-on: ubuntu-24.04
     needs: [lint]
@@ -123,18 +123,34 @@ jobs:
       - name: shop, профиль on
         if: steps.tests.outputs.present == 'true'
         run: SHOP_BUGS=on docker compose up -d --wait --force-recreate shop
-      - name: tests/ на on - ожидаются падения
+      - name: tests/ на on - красные ровно 3 эталонных теста
         if: steps.tests.outputs.present == 'true'
         working-directory: tests
         run: |
           set +e
           SERENITY_URL=http://localhost:8080 uv run --frozen pytest --alluredir=../reports/on \
             --junitxml=../reports/on.xml
-          code=$?
           set -e
-          if [ "$code" -eq 0 ]; then echo "::error::на сборке с дефектами тесты неожиданно зелёные"; exit 1; fi
-          python3 -c "import xml.etree.ElementTree as E; r=E.parse('../reports/on.xml').getroot(); \
-          print('упало:', sum(int(s.get('failures',0))+int(s.get('errors',0)) for s in r.iter('testsuite')))"
+          python3 - <<'PY'
+          import sys
+          import xml.etree.ElementTree as ET
+
+          expected = {
+              "test_checkout::test_order_minimum_after_promo",
+              "test_checkout::test_guest_email_with_plus",
+              "test_payment_delivery::test_repeat_payment_without_key",
+          }
+          root = ET.parse("../reports/on.xml").getroot()
+          red = {
+              f"{case.get('classname').split('.')[-1]}::{case.get('name')}"
+              for case in root.iter("testcase")
+              if case.find("failure") is not None or case.find("error") is not None
+          }
+          print("красные:", sorted(red))
+          if red != expected:
+              print("::error::ожидались красными ровно", sorted(expected))
+              sys.exit(1)
+          PY
       - name: triage по прогону on (фейковая модель)
         if: steps.tests.outputs.present == 'true'
         working-directory: triage

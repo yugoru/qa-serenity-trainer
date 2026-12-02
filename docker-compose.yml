@@ -17,7 +17,7 @@ x-shop: &shop
   build:
     context: .
     dockerfile: trainer/Dockerfile
-  image: serenity-trainer:local
+  image: qaguru-workbench/serenity-trainer:local
   restart: unless-stopped
   depends_on:
     db:
@@ -27,7 +27,7 @@ x-knowledge-ui: &knowledge-ui
   build:
     context: knowledge
     dockerfile: docker/ui.Dockerfile
-  image: workbench-knowledge-ui:local
+  image: qaguru-workbench/knowledge-ui:local
   restart: unless-stopped
 
 services:
@@ -80,7 +80,7 @@ services:
       args:
         # "ml" - локальные эмбеддинги; "ml ocr" - + OCR сканов; "ml otel" - + OpenTelemetry
         KNOWLEDGE_EXTRAS: ${KNOWLEDGE_EXTRAS:-ml}
-    image: workbench-knowledge:local
+    image: qaguru-workbench/knowledge:local
     profiles: [core, local-llm, full]
     restart: unless-stopped
     env_file:
