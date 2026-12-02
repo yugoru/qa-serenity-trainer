@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import logging
 import os
 from typing import Any
 
@@ -109,6 +110,8 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--host", default=os.getenv("MCP_HOST", "127.0.0.1"))
     parser.add_argument("--port", type=int, default=int(os.getenv("MCP_PORT", "8765")))
     args = parser.parse_args(argv)
+    # Запросы к backend не логируем построчно: в stdio-режиме stderr читает агент
+    logging.getLogger("httpx").setLevel(logging.WARNING)
     if args.transport == "stdio":
         mcp.run()
     else:
