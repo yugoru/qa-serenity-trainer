@@ -1,0 +1,21 @@
+QA.GURU AI Workbench
+Copyright (c) 2026 QA.GURU AI Workbench contributors. Licensed under the MIT License (LICENSE).
+
+This repository includes and adapts code and documentation from the following projects:
+
+knowledge/ (backend, frontend, loaders, search, eval)
+  QA RAG Studio - https://github.com/yugoru/QA_RAG_Studio
+  Copyright (c) 2026 QA RAG Studio contributors. MIT License.
+
+knowledge/generators/, tools/doctor.py, tools/pull-model.*, tools/models.md
+  QA AI Lab - https://github.com/yugoru/qa-ai-lab
+  Copyright (c) 2026 QA AI Lab. MIT License.
+
+triage/
+  aiqa-triage - https://github.com/yugoru/aiqa-triage
+  The source repository has no license file; included here by its author under
+  this repository's MIT License.
+
+allure-styleguide/
+  allure-styleguide-ru - https://github.com/yugoru/allure-styleguide-ru
+  README of the source states MIT; the repository has no license file.
