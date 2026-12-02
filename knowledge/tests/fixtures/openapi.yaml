@@ -1,0 +1,66 @@
+openapi: 3.0.3
+info:
+  title: Тестовый API магазина
+  version: "1.0"
+paths:
+  /cart:
+    get:
+      summary: Получить содержимое корзины
+      parameters:
+        - name: user_id
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Корзина пользователя
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Cart"
+    post:
+      summary: Добавить товар в корзину
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                product_id:
+                  type: string
+                quantity:
+                  type: integer
+      responses:
+        "201":
+          description: Товар добавлен
+  /orders/{order_id}:
+    delete:
+      summary: Отменить заказ
+      parameters:
+        - name: order_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Заказ отменён
+components:
+  schemas:
+    Cart:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CartItem"
+        total:
+          type: number
+    CartItem:
+      type: object
+      properties:
+        product_id:
+          type: string
+        quantity:
+          type: integer

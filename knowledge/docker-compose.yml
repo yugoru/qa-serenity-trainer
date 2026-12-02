@@ -1,0 +1,69 @@
+# QA RAG Studio — Docker Compose
+#
+# Режим с облачным LLM (ключ в .env):
+#     docker compose up --build
+#
+# Полностью офлайн-режим (локальная LLM через Ollama, ноль ключей):
+#     docker compose --profile local-llm up --build
+#     docker compose exec ollama ollama pull qwen2.5:7b-instruct
+
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: docker/backend.Dockerfile
+    ports:
+      # Хост-порт настраивается в .env (BACKEND_PORT), если 8000 занят
+      - "${BACKEND_PORT:-8000}:8000"
+    env_file:
+      - path: .env
+        required: false   # приложение стартует и без единого ключа
+    environment:
+      # Адрес Ollama внутри compose-сети (переопределяет пресет localhost)
+      OLLAMA_BASE_URL: "http://ollama:11434/v1"
+      STORAGE_DIR: /app/storage
+      DOCUMENTS_DIR: /app/documents
+      HF_HOME: /data/hf-cache
+    volumes:
+      # storage — ИМЕНОВАННЫЙ volume, а не папка проекта: SQLite и Chroma
+      # требуют файловых блокировок, которые не работают на bind-mount
+      # томах Docker Desktop (Windows/macOS). Данные переживают перезапуск;
+      # заглянуть внутрь: docker compose exec backend ls /app/storage
+      - app-storage:/app/storage
+      - ./documents:/app/documents   # загруженные файлы (обычные, без БД)
+      - hf-cache:/data/hf-cache      # кэш моделей эмбеддингов (скачиваются один раз)
+    healthcheck:
+      test: ["CMD", "python", "-c",
+             "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health', timeout=5)"]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+      start_period: 120s   # первый старт качает модель эмбеддингов
+
+  frontend:
+    build:
+      context: .
+      dockerfile: docker/frontend.Dockerfile
+    ports:
+      - "${FRONTEND_PORT:-8501}:8501"
+    environment:
+      BACKEND_URL: "http://backend:8000"
+    volumes:
+      - ./config:/app/config:ro      # prompts.yaml можно править без пересборки
+    depends_on:
+      backend:
+        condition: service_healthy   # frontend ждёт готовности backend
+
+  # Локальная LLM — включается профилем local-llm
+  ollama:
+    image: ollama/ollama:0.3.14
+    profiles: ["local-llm"]
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama-models:/root/.ollama  # скачанные модели переживают перезапуск
+
+volumes:
+  app-storage:
+  hf-cache:
+  ollama-models:

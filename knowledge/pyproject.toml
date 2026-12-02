@@ -1,0 +1,78 @@
+[project]
+name = "qa-rag-studio"
+version = "0.1.0"
+description = "Учебное RAG-приложение для курса «ИИ в тестировании»: загрузите документы — получите корпоративного ассистента"
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.12"
+dependencies = [
+    # --- Backend ---
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.30",
+    "pydantic>=2.7",
+    "pydantic-settings>=2.3",
+    "python-multipart>=0.0.9",
+    # --- Хранилища ---
+    "chromadb>=1.0",
+    "rank-bm25>=0.2.2",
+    # --- LLM (единый клиент для OpenAI / DeepSeek / Ollama / LM Studio / прокси) ---
+    "openai>=1.40",
+    "httpx>=0.27",
+    # --- Утилиты ---
+    "loguru>=0.7",
+    "pyyaml>=6.0",
+    "numpy>=1.26",
+    # --- Парсинг лёгкий (детект текстового слоя, превью, генерация скана) ---
+    "pymupdf>=1.24",
+    "beautifulsoup4>=4.12",
+    # --- Frontend ---
+    "streamlit>=1.37",
+]
+
+[project.optional-dependencies]
+# Локальные эмбеддинги и reranker (тянут torch — ставится в Docker-образе,
+# для разработки без ML можно не устанавливать: тесты работают на фейках)
+ml = ["sentence-transformers>=3.0"]
+# Парсинг pdf/docx/pptx/изображений + OCR (EasyOCR / RapidOCR, без Tesseract)
+parsing = [
+    "docling>=2.0",
+    "easyocr>=1.7",
+    "rapidocr-onnxruntime>=1.3",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8",
+    "pytest-asyncio>=0.23",
+    "ruff>=0.5",
+]
+
+[tool.uv]
+# Репозиторий — приложение, а не устанавливаемый пакет
+package = false
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM"]
+ignore = [
+    "SIM108", # тернарники не всегда читаемее для новичков
+    "SIM105", # явный try/except/pass с комментарием понятнее contextlib.suppress
+]
+
+[tool.ruff.lint.isort]
+# api_client и components — локальные модули frontend (Streamlit добавляет
+# каталог frontend/ в sys.path)
+known-first-party = ["backend", "frontend", "api_client", "components"]
+
+[tool.ruff.lint.per-file-ignores]
+# Depends(...) в аргументах — официальная идиома FastAPI
+"backend/app/api/*" = ["B008"]
+# SVG-пути не переносятся по строкам
+"frontend/components/icons.py" = ["E501"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
