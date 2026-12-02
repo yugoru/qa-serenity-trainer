@@ -92,3 +92,10 @@ a { color: var(--accent); }
   .nav { gap: .75rem; padding: 0 .75rem; }
   input[type=text] { min-width: 0; width: 100%; }
 }
+
+table.issues { width: 100%; border-collapse: collapse; font-size: .9rem; }
+table.issues th, table.issues td { text-align: left; padding: .4rem .5rem; border-top: 1px solid var(--border); vertical-align: top; }
+table.issues th { color: var(--muted); font-weight: 600; font-size: .8rem; text-transform: uppercase; letter-spacing: .03em; }
+table.issues .sev { white-space: nowrap; }
+.issue-desc { color: var(--muted); font-size: .85rem; margin-top: .2rem; white-space: pre-line; }
+@media (max-width: 600px) { table.issues .col-opt { display: none; } }

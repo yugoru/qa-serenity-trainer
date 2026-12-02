@@ -13,7 +13,7 @@ from .store import RateLimiter, Store
 from .tasks import TASK_IDS
 
 FIXTURES = Path(__file__).parent / "data"
-LIMITS = {"bughunt": 5, "default": 30}
+LIMITS = {"bughunt": 5, "issues": 120, "default": 30}
 
 
 def _better(keys: tuple[str, ...]):
