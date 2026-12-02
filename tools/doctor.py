@@ -47,7 +47,7 @@ PORTS = [
     ("SHOP_PORT", 8080, "магазин и тренажёр", "/health"),
     ("KNOWLEDGE_PORT", 8000, "knowledge API", "/api/health"),
     ("KNOWLEDGE_UI_PORT", 8501, "knowledge UI", "/_stcore/health"),
-    ("KNOWLEDGE_MCP_PORT", 8765, "MCP по HTTP (профиль full)", None),
+    ("KNOWLEDGE_MCP_PORT", 8765, "MCP по HTTP (профиль full)", "/mcp"),
     ("OLLAMA_PORT", 11434, "Ollama (профиль local-llm)", "/api/tags"),
 ]
 
@@ -231,7 +231,8 @@ def check_ports(report: Report, env: dict[str, str]) -> None:
             continue
         if health:
             code, _ = http_get(f"http://127.0.0.1:{port}{health}", timeout=3)
-            if code == 200:
+            # MCP-эндпоинт на GET отвечает 4xx - это тоже "наш сервис жив"
+            if code == 200 or (health == "/mcp" and 400 <= code < 500):
                 report.add(OK, f"Порт {port}", f"занят: {who} уже запущен")
                 continue
         report.add(WARN, f"Порт {port}", f"занят другим процессом ({who})",
@@ -252,6 +253,8 @@ def check_llm(report: Report, env: dict[str, str]) -> None:
     if provider == "fake":
         report.add(OK, "LLM", "fake - детерминированная заглушка без сети")
         return
+    if provider == "ollama":
+        base_url = f"http://localhost:{env.get('OLLAMA_PORT') or 11434}/v1"
     base_url = (env.get("LLM_BASE_URL") or base_url).rstrip("/")
     if provider == "lmstudio" and not env.get("LLM_BASE_URL"):
         base_url = "http://localhost:1234/v1"
