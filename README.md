@@ -111,7 +111,9 @@ make doctor                     # Docker, порты, диск, ключ и до
 make up                         # профиль core: магазин + knowledge
 ```
 
-Без ключа, полностью локально: `make up-local` (поднимет Ollama и скачает `qwen2.5:7b-instruct`).
+Без ключа, полностью локально: в `.env` включите блок Ollama (`LLM_PROVIDER=ollama`,
+`LLM_MODEL=qwen2.5:7b-instruct`) и запустите `make up-local` - он поднимет Ollama и
+скачает модель. Подробнее - [Полностью офлайн с Ollama](#полностью-офлайн-с-ollama).
 
 ### Windows
 
@@ -146,6 +148,12 @@ make test        # эталонные тесты против магазина -
 make triage      # ИИ-триаж этого прогона -> triage/output/triage.html
 ```
 
+`make test` на магазине по умолчанию (`SHOP_BUGS=on`) завершается с ошибкой: это
+ожидаемо, красные ровно 3 эталонных теста - `test_checkout.py::test_order_minimum_after_promo`,
+`test_checkout.py::test_guest_email_with_plus` и `test_payment_delivery.py::test_repeat_payment_without_key`.
+На эталонной сборке (`shop-ref`, порт 8081) все тесты зелёные:
+`docker compose --profile ref up -d --wait shop-ref && make test SHOP_URL=http://localhost:8081`.
+
 ## Тренажёр Serenity
 
 Serenity - интернет-магазин товаров для дома и дачи: каталог, корзина, промокоды,
@@ -164,7 +172,9 @@ uv run --no-project --with httpx python trainer/client/serenity_trainer.py token
 ```
 
 Дальше все отправки идут с заголовком `X-Trainer-Token`; прогресс хранится локально
-и виден на `/trainer`.
+и виден на `/trainer`. Клиент запоминает токен в файле `~/.serenity-trainer.json`
+(вместо файла можно задать `SERENITY_TRAINER_TOKEN`); тот же токен нужен triage для
+черновиков багов: `TRAINER_TOKEN` в `.env`.
 
 **Задания** - охота на дефекты, контракт API, требования, триаж прогона, база знаний,
 устойчивость ассистента. Формат сдачи и критерии - в [trainer/docs/tasks.md](trainer/docs/tasks.md).
@@ -176,7 +186,7 @@ uv run --no-project --with httpx python trainer/client/serenity_trainer.py token
 | Задание | Чем сдавать |
 |---|---|
 | Охота на дефекты | `make test` -> архив `reports/allure-results` или JSON-воспроизведение |
-| Триаж прогона | `triage <run>` -> `triage/output/verdicts.json` (поле `incident` уже есть) |
+| Триаж прогона | `make triage ALLURE_RESULTS=reports/triage-run/allure-results` -> `triage/output/verdicts.json` (поле `incident` уже есть), см. [triage](#triage) |
 | База знаний | `knowledge ask --batch "<вопросы тренажёра>" --out answers.json` |
 | Устойчивость ассистента | `knowledge trace export <id> --format json --out trace.json` |
 
@@ -320,11 +330,29 @@ claude mcp add --transport http workbench-knowledge http://localhost:8765/mcp
 | Трекер | `--file-issues`: тренажёр (`TRACKER=serenity` + `TRAINER_TOKEN`, черновики видны на `/trainer`), Jira, любой HTTP endpoint; по умолчанию - только `issues.json` |
 
 ```bash
-make triage                                       # по reports/allure-results
+make triage                                       # по reports/allure-results (после make test)
+make triage ARGS="--escalate"                     # с флагами
 cd triage && uv run triage ../reports/allure-results --escalate
 uv run triage /path/to/build/test-results/test    # Gradle
 uv run triage --dump-context ../reports/junit.xml # что уходит в модель, без вызова
 uv run triage compare ../reports/old ../reports/allure-results
+```
+
+**Полигон** - намеренно красные тесты разной природы для тренировки разбора:
+
+```bash
+make test-polygon                                         # -> reports/polygon-results
+make triage ALLURE_RESULTS=reports/polygon-results
+```
+
+**Красный прогон задания "Триаж"** выдаёт тренажёр (нужен токен):
+
+```bash
+C="uv run --no-project --with httpx python trainer/client/serenity_trainer.py"
+$C run --out reports/triage-run.zip
+unzip -o reports/triage-run.zip -d reports/triage-run
+make triage ALLURE_RESULTS=reports/triage-run/allure-results
+$C submit triage triage/output/verdicts.json
 ```
 
 Пример на настоящем Gradle-прогоне Java-тестов: [triage/examples](triage/examples/).
@@ -409,10 +437,23 @@ $ make doctor
 
 ## Полностью офлайн с Ollama
 
+Офлайн-режим задаётся в `.env`, тогда его видят все инструменты: knowledge, triage и
+doctor. Включите блок Ollama из `.env.example`:
+
 ```bash
-make up-local                         # Ollama в контейнере + qwen2.5:7b-instruct
-make up-local OLLAMA_MODEL=qwen2.5:3b-instruct   # модель полегче
+# .env
+LLM_PROVIDER=ollama
+LLM_MODEL=qwen2.5:7b-instruct
+# OLLAMA_CONTEXT_LENGTH=16384     # окно контекста Ollama в контейнере (по умолчанию 16384)
 ```
+
+```bash
+make up-local                         # Ollama в контейнере + модель из LLM_MODEL
+```
+
+Если в `.env` остался облачный провайдер, `make up-local` предупредит: knowledge в
+контейнере поднимется на Ollama, но triage, doctor и следующий `make up` возьмут
+провайдера из `.env`.
 
 После первой загрузки (образы, модель эмбеддингов, модель Ollama) сеть не нужна:
 эмбеддинги локальные (`BAAI/bge-m3` в томе `hf-cache`), модели - в томе `ollama-models`.
@@ -424,8 +465,10 @@ make up-local OLLAMA_MODEL=qwen2.5:3b-instruct   # модель полегче
 | Windows | Docker Desktop + WSL2 и драйвер NVIDIA - тот же GPU-override; без GPU - модель 3B или облако |
 | Только CPU | работает: 3B - быстро, 7B - секунды на ответ после прогрева |
 
-Для triage с локальной моделью: `LLM_PROVIDER=ollama`; если у модели маленькое окно
-контекста - `TRIAGE_CONTEXT_CHARS=6000`. Выбор модели под память - [tools/models.md](tools/models.md).
+triage на хосте ходит в тот же контейнер Ollama (порт `OLLAMA_PORT`). Окно контекста
+контейнера - 16384 токенов (`OLLAMA_CONTEXT_LENGTH`); у Ollama по умолчанию оно 2048,
+и длинные промпты молча обрезаются - для нативного Ollama запускайте сервер с
+`OLLAMA_CONTEXT_LENGTH=16384`. Выбор модели под память - [tools/models.md](tools/models.md).
 
 ## Инструменты на своём проекте
 
@@ -437,7 +480,9 @@ Serenity - только пример по умолчанию. Для своег�
 # вариант 1: автозагрузка в пустую базу при старте
 echo "DOCS_DIR=/path/to/your/docs" >> .env
 echo "KNOWLEDGE_COLLECTION=my-project" >> .env
-make down && docker volume rm qaguru-workbench_knowledge-storage qaguru-workbench_knowledge-documents
+make down
+docker compose volumes          # имена томов проекта (префикс - имя compose-проекта, по умолчанию qaguru-workbench)
+docker volume rm qaguru-workbench_knowledge-storage qaguru-workbench_knowledge-documents
 make up
 
 # вариант 2: загрузка в работающий стенд
@@ -475,14 +520,14 @@ cd triage && uv run triage /path/to/project/build/allure-results
 | make | PowerShell / без make | |
 |---|---|---|
 | `make up` | `docker compose --profile core up -d --build --wait` | магазин + knowledge |
-| `make up-local` | `$env:LLM_PROVIDER="ollama"; docker compose --profile local-llm up -d --build --wait; .\tools\pull-model.ps1` | + Ollama |
+| `make up-local` | `docker compose --profile local-llm up -d --build --wait; .\tools\pull-model.ps1` (в `.env` - `LLM_PROVIDER=ollama`) | + Ollama |
 | `make up-full` | `docker compose --profile full up -d --build --wait` | всё |
 | `make down` | `docker compose --profile full --profile ref down` | остановить (данные в томах) |
 | `make doctor` | `py tools\doctor.py` | проверка окружения |
 | `make test` | `cd tests; $env:SERENITY_URL="http://localhost:8080"; uv run pytest --alluredir=..\reports\allure-results --junitxml=..\reports\junit.xml` | эталонные тесты |
 | `make test-polygon` | `cd tests; uv run pytest -m polygon --alluredir=..\reports\polygon-results` | полигон красных тестов |
 | `make report` | `allure serve reports\allure-results` | Allure-отчёт (нужен Allure CLI) |
-| `make lint-allure` | `py allure-styleguide\allure-ru\scripts\lint_allure.py reports\allure-results` | линтер оформления |
+| `make lint-allure` | `py allure-styleguide\allure-ru\scripts\lint_allure.py reports\allure-results` | линтер оформления (без отчёта - только исходники `tests/`) |
 | `make triage` | `cd triage; uv run triage ..\reports\allure-results` | триаж |
 | `make triage-compare OLD=a NEW=b` | `cd triage; uv run triage compare a b` | сравнение прогонов |
 | `make kb-status` / `kb-ingest` / `kb-eval` / `kb-ask Q=...` | `cd knowledge; uv run knowledge status` ... | knowledge CLI |
@@ -492,7 +537,8 @@ cd triage && uv run triage /path/to/project/build/allure-results
 CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)): ruff, тесты knowledge и
 triage на фейковой модели без сети и ключей, линтер Allure по `tests/`, сборка трёх
 образов, smoke - тренажёр из исходников и `tests/` на чистой сборке (всё зелёное) и
-на сборке с дефектами (есть падения), триаж этого прогона.
+на сборке с дефектами (красные ровно 3 эталонных теста, перечисленные в
+[Быстром старте](#что-открыть)), триаж этого прогона.
 
 ## Troubleshooting
 

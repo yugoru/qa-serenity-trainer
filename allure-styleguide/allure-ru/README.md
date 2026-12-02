@@ -133,7 +133,7 @@ alwaysApply: false
 ---
 
 При работе с Allure-аннотациями (заголовки, описания, шаги, лейблы) следуй
-канону из [SKILL.md](mdc:allure-ru/SKILL.md).
+канону из [SKILL.md](allure-ru/SKILL.md).
 Справочники: allure-ru/references/, открывай нужный по задаче.
 Командные решения: allure-ru/journal.md.
 Проверка: python allure-ru/scripts/lint_allure.py ./allure-results
