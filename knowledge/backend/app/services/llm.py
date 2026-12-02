@@ -26,6 +26,9 @@ from backend.app.core.settings import (
 )
 
 
+USAGE_IN_STREAM = {"openai", "deepseek", "openrouter", "ollama"}
+
+
 def estimate_tokens(text: str) -> int:
     """Грубая оценка числа токенов, когда провайдер не вернул usage."""
     return max(1, len(text) // 4)
@@ -65,6 +68,10 @@ class LLMService:
         client = self._get_client()
         params = self._request_params(overrides)
         try:
+            # Точный usage в конце стрима (иначе токены только оцениваются);
+            # провайдеры из списка поддерживают stream_options
+            if self.settings.provider in USAGE_IN_STREAM:
+                params.setdefault("stream_options", {"include_usage": True})
             stream = await client.chat.completions.create(
                 messages=messages, stream=True, **params
             )

@@ -106,16 +106,18 @@ if st.button("▶️ Запустить прогон", type="primary",
 def render_report(report: dict) -> None:
     summary = report["summary"]
     st.markdown(f"**Датасет:** {report['dataset_name']} · {report['created_at'][:19]}")
-    metric_cols = st.columns(7)
-    metric_cols[0].metric("Вопросов", summary["total"])
-    metric_cols[1].metric("Retrieval hit", _pct(summary["retrieval_hit_rate"]))
-    metric_cols[2].metric("Покрытие слов", _pct(summary["keyword_coverage_avg"]))
-    metric_cols[3].metric("Точность отказов", _pct(summary["refusal_accuracy"]))
-    metric_cols[4].metric("Средняя латентность", f"{summary['avg_latency_ms']:.0f} мс")
+    quality = st.columns(4)
+    quality[0].metric("Вопросов", summary["total"])
+    quality[1].metric("Retrieval hit", _pct(summary["retrieval_hit_rate"]))
+    quality[2].metric("Покрытие слов", _pct(summary["keyword_coverage_avg"]))
+    quality[3].metric("Точность отказов", _pct(summary["refusal_accuracy"]))
+    spend = st.columns(4)
+    spend[0].metric("Пройдено", _pct(summary["passed_rate"]))
+    spend[1].metric("Латентность", f"{summary['avg_latency_ms']:.0f} мс")
     tokens = summary.get("total_prompt_tokens", 0) + summary.get("total_completion_tokens", 0)
-    metric_cols[5].metric("Токены", f"{tokens}")
+    spend[2].metric("Токены", f"{tokens}")
     cost = summary.get("total_cost_usd")
-    metric_cols[6].metric(
+    spend[3].metric(
         "Стоимость", "-" if cost is None else f"${cost:.4f}",
         help=None if summary.get("cost_complete", True)
         else "Часть моделей отсутствует в таблице цен config/prices.yaml",
