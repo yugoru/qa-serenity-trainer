@@ -1,0 +1,340 @@
+# Реестр провайдеров моделей - один на все инструменты: knowledge, triage, make doctor,
+# make llm-check. Добавить провайдера = добавить секцию, код менять не нужно.
+#
+# Поля секции [providers.<id>]:
+#   title       - название для людей
+#   group       - ru (оплата рублями), global, local, service
+#   base_url    - адрес OpenAI-совместимого API (то, что передается как base_url в openai SDK)
+#   key_env     - имя переменной .env с ключом (пусто - ключ не нужен)
+#   auth        - bearer (Authorization: Bearer <ключ>, по умолчанию), raw (Authorization: <ключ>),
+#                 gigachat (ключ авторизации меняется на токен Сбера), none
+#   model       - модель по умолчанию; model_hard - "умная" модель для triage --escalate
+#   headers     - дополнительные заголовки запроса
+#   require_env - другие обязательные переменные .env
+#   payment, free, signup, docs, note - справка для README, UI и make llm-check
+#   verified    - false: адрес взят не из официальной документации, проверь сам
+#
+# В base_url, model и headers можно подставлять переменные .env: ${YANDEX_FOLDER_ID}.
+# Имена моделей у провайдеров меняются часто: актуальный список - make llm-check LIST=1
+# или GET {base_url}/models. Сверено по документации провайдеров 2026-12-05.
+
+# ─── Оплата рублями ──────────────────────────────────────────────────────────
+
+[providers.yandex]
+title = "Yandex AI Studio (рубли)"
+group = "ru"
+base_url = "https://ai.api.cloud.yandex.net/v1"
+key_env = "YANDEX_API_KEY"
+require_env = ["YANDEX_FOLDER_ID"]
+headers = { "OpenAI-Project" = "${YANDEX_FOLDER_ID}" }
+model = "gpt://${YANDEX_FOLDER_ID}/aliceai-llm-flash"
+model_hard = "gpt://${YANDEX_FOLDER_ID}/aliceai-llm"
+payment = "рубли, карта РФ (платежный аккаунт Yandex Cloud)"
+free = "стартовый грант 4000 руб. на 60 дней новым пользователям"
+signup = "https://aistudio.yandex.ru/docs/ru/ai-studio/quickstart/"
+docs = "https://aistudio.yandex.ru/docs/en/ai-studio/concepts/api"
+note = "Нужны API-ключ сервисного аккаунта и ID каталога (folder id). Другие модели: gpt://<folder>/yandexgpt-5.1, gpt://<folder>/qwen3.6-35b-a3b, gpt://<folder>/deepseek-v4.1-flash"
+
+[providers.gigachat]
+title = "GigaChat, Сбер (рубли)"
+group = "ru"
+base_url = "https://api.giga.chat/v1"
+key_env = "GIGACHAT_AUTH_KEY"
+auth = "gigachat"
+model = "GigaChat-2"
+model_hard = "GigaChat-2-Max"
+payment = "рубли; с 1 ноября 2026 новые пакеты продаются через cloud.ru"
+free = "freemium для физлиц (365 млн токенов на год, один поток) - выдают ли новым пользователям, не проверено"
+signup = "https://developers.sber.ru/docs/ru/gigachat/quickstart/ind-using-api"
+docs = "https://developers.sber.ru/docs/ru/gigachat/guides/compatible-openai"
+note = "Ключ авторизации (Authorization key) меняется на токен на 30 минут автоматически. Нужен сертификат НУЦ Минцифры: положи его в certs/ и задай GIGACHAT_CA_BUNDLE (certs/README.md). Совместимость с OpenAI частичная: JSON-режим может не работать, инструменты сами повторят запрос без него"
+
+[providers.cloudru]
+title = "Cloud.ru Foundation Models (рубли)"
+group = "ru"
+base_url = "https://foundation-models.api.cloud.ru/v1"
+key_env = "CLOUDRU_API_KEY"
+model = "GigaChat/GigaChat-4-37B-A3"
+model_hard = "deepseek-ai/DeepSeek-V4-Pro"
+payment = "рубли, оплата по факту"
+free = "GigaChat/GigaChat-4-708B-A41 в каталоге помечена бесплатной (условия не проверены)"
+signup = "https://cloud.ru/docs/foundation-models/ug/topics/quickstart"
+docs = "https://cloud.ru/products/evolution-ai-factory/catalog-foundation-models"
+note = "Около 100 моделей: GigaChat, DeepSeek, Qwen, gpt-oss, Claude, Gemini. Ключ сервисного аккаунта живет ограниченный срок - продлевай"
+
+[providers.proxyapi]
+title = "ProxyAPI: GPT, Claude, DeepSeek (рубли)"
+group = "ru"
+base_url = "https://api.proxyapi.ru/v1"
+key_env = "PROXYAPI_API_KEY"
+model = "openai/gpt-5-mini"
+model_hard = "deepseek/deepseek-v4-pro"
+payment = "рубли, карта или СБП, любая сумма"
+free = "нет"
+signup = "https://proxyapi.ru/docs/quickstart"
+docs = "https://proxyapi.ru/docs/quickstart"
+note = "Модели в формате vendor/model, например anthropic/claude-haiku-4-5"
+
+[providers.aitunnel]
+title = "AITUNNEL (рубли)"
+group = "ru"
+base_url = "https://api.aitunnel.ru/v1"
+key_env = "AITUNNEL_API_KEY"
+model = "deepseek-v4-pro"
+payment = "рубли, карта или СБП, от 500 руб."
+free = "нет"
+signup = "https://aitunnel.ru/"
+docs = "https://aitunnel.ru/docs"
+note = "Модели без префикса поставщика, список - make llm-check LIST=1. Запасной адрес: https://ru-api.aitunnel.ru/v1"
+
+[providers.polza]
+title = "Polza.ai (рубли)"
+group = "ru"
+base_url = "https://polza.ai/api/v1"
+key_env = "POLZA_API_KEY"
+model = "openai/gpt-4o"
+payment = "рубли, карта или СБП"
+free = "нет"
+signup = "https://polza.ai/"
+docs = "https://polza.ai/docs/glavnoe/quickstart.md"
+note = "Модели в формате vendor/model; пример из документации может быть устаревшим - смотри список моделей"
+
+[providers.gptunnel]
+title = "GPTunnel (рубли)"
+group = "ru"
+base_url = "https://gptunnel.ru/v1"
+key_env = "GPTUNNEL_API_KEY"
+auth = "raw"
+model = "gpt-6-luna"
+payment = "баланс в рублях"
+free = "нет"
+signup = "https://docs.gptunnel.ru/"
+docs = "https://docs.gptunnel.ru/api/chat-completions.md.txt"
+note = "По документации ключ передается без слова Bearer"
+
+[providers.vsegpt]
+title = "VseGPT (рубли, не проверено)"
+group = "ru"
+base_url = "https://api.vsegpt.ru/v1"
+key_env = "VSEGPT_API_KEY"
+model = "openai/gpt-4o-mini"
+payment = "рубли"
+free = "не проверено"
+signup = "https://vsegpt.ru/"
+docs = "https://vsegpt.ru/"
+verified = false
+note = "Официальная документация при сверке не открылась: адрес и имена моделей взяты из сторонних источников"
+
+# ─── Зарубежные: обычно нужна зарубежная карта ──────────────────────────────
+
+[providers.deepseek]
+title = "DeepSeek"
+group = "global"
+base_url = "https://api.deepseek.com/v1"
+key_env = "DEEPSEEK_API_KEY"
+model = "deepseek-flash"
+model_hard = "deepseek-v4-pro"
+payment = "зарубежная карта"
+signup = "https://platform.deepseek.com/"
+docs = "https://api-docs.deepseek.com/"
+
+[providers.openai]
+title = "OpenAI"
+group = "global"
+base_url = "https://api.openai.com/v1"
+key_env = "OPENAI_API_KEY"
+model = "gpt-6-luna"
+model_hard = "gpt-6.2-sol"
+payment = "зарубежная карта; Россию не обслуживает"
+signup = "https://platform.openai.com/api-keys"
+docs = "https://developers.openai.com/api/docs/models"
+
+[providers.anthropic]
+title = "Anthropic Claude"
+group = "global"
+base_url = "https://api.anthropic.com/v1/"
+key_env = "ANTHROPIC_API_KEY"
+model = "claude-haiku-5-5"
+model_hard = "claude-sonnet-5-5"
+payment = "зарубежная карта; Россию не обслуживает"
+signup = "https://platform.claude.com/"
+docs = "https://platform.claude.com/docs/en/api/openai-sdk"
+note = "Слой совместимости с OpenAI: JSON-режим json_object не поддерживается, инструменты повторят запрос без него. Эмбеддингов нет. Claude через рубли - ProxyAPI или cloud.ru"
+
+[providers.gemini]
+title = "Google Gemini"
+group = "global"
+base_url = "https://generativelanguage.googleapis.com/v1beta/openai/"
+key_env = "GEMINI_API_KEY"
+model = "gemini-3.5-flash-lite"
+model_hard = "gemini-3.1-pro-preview"
+payment = "зарубежный аккаунт; из России недоступно"
+free = "бесплатный тариф для flash-моделей"
+signup = "https://aistudio.google.com/"
+docs = "https://aistudio.google.com/docs/openai"
+
+[providers.openrouter]
+title = "OpenRouter: сотни моделей за одним ключом"
+group = "global"
+base_url = "https://openrouter.ai/api/v1"
+key_env = "OPENROUTER_API_KEY"
+model = "deepseek/deepseek-chat"
+payment = "зарубежная карта или криптовалюта"
+free = "модели с суффиксом :free, 50 запросов в день"
+signup = "https://openrouter.ai/keys"
+docs = "https://openrouter.ai/docs/quickstart"
+
+[providers.xiaomi]
+title = "Xiaomi MiMo"
+group = "global"
+base_url = "https://api.xiaomimimo.com/v1"
+key_env = "MIMO_API_KEY"
+model = "mimo-v2.6-flash"
+model_hard = "mimo-v2.6-pro"
+payment = "в долларах; оплата российскими картами не проверена"
+free = "нет"
+signup = "https://platform.xiaomimimo.com/"
+docs = "https://mimo.mi.com/docs/en-US/quick-start/summary/first-api-call"
+note = "Ключи Token Plan (tp-...) работают только со своим адресом со страницы Token Plan"
+
+[providers.kimi]
+title = "Kimi (Moonshot AI)"
+group = "global"
+base_url = "https://api.moonshot.ai/v1"
+key_env = "KIMI_API_KEY"
+model = "kimi-k3.1-pro-highspeed"
+model_hard = "kimi-k3.1-pro"
+payment = "зарубежная карта"
+signup = "https://platform.kimi.ai/"
+docs = "https://platform.kimi.ai/docs/guide/start-using-kimi-api"
+
+[providers.qwen]
+title = "Qwen, Alibaba Model Studio"
+group = "global"
+base_url = "https://${DASHSCOPE_WORKSPACE_ID}.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1"
+key_env = "DASHSCOPE_API_KEY"
+require_env = ["DASHSCOPE_WORKSPACE_ID"]
+model = "qwen3.7-plus"
+model_hard = "qwen4-max"
+payment = "зарубежная карта"
+free = "около 1 млн токенов на модель на 90 дней (регион Сингапур)"
+signup = "https://www.alibabacloud.com/help/en/model-studio/new-free-quota"
+docs = "https://www.alibabacloud.com/help/en/model-studio/compatibility-of-openai-with-dashscope"
+note = "Адрес зависит от WorkspaceId. Старый адрес https://dashscope-intl.aliyuncs.com/compatible-mode/v1 можно задать через LLM_BASE_URL"
+
+[providers.zai]
+title = "GLM, Z.ai"
+group = "global"
+base_url = "https://api.z.ai/api/paas/v4/"
+key_env = "ZAI_API_KEY"
+model = "glm-4.7-flash"
+model_hard = "glm-5.4"
+payment = "зарубежная карта"
+free = "бесплатные модели glm-4.7-flash и glm-4.5-flash"
+signup = "https://z.ai/"
+docs = "https://docs.z.ai/guides/develop/openai/python"
+
+[providers.minimax]
+title = "MiniMax"
+group = "global"
+base_url = "https://api.minimax.io/v1"
+key_env = "MINIMAX_API_KEY"
+model = "MiniMax-M3.1-Flash"
+model_hard = "MiniMax-M4"
+payment = "зарубежная карта"
+signup = "https://platform.minimax.io/"
+docs = "https://platform.minimax.io/docs/api-reference/text-openai-api"
+note = "temperature игнорируется, рассуждения у новых моделей не отключаются"
+
+[providers.groq]
+title = "Groq"
+group = "global"
+base_url = "https://api.groq.com/openai/v1"
+key_env = "GROQ_API_KEY"
+model = "openai/gpt-oss-20b"
+model_hard = "openai/gpt-oss-120b"
+payment = "зарубежная карта"
+free = "бесплатный тариф с лимитами"
+signup = "https://console.groq.com/"
+docs = "https://console.groq.com/docs/openai"
+
+[providers.mistral]
+title = "Mistral"
+group = "global"
+base_url = "https://api.mistral.ai/v1"
+key_env = "MISTRAL_API_KEY"
+model = "mistral-small-latest"
+model_hard = "mistral-medium-latest"
+payment = "зарубежная карта"
+free = "больше нет: ключи бесплатного режима получают ошибку 402"
+signup = "https://console.mistral.ai/"
+docs = "https://docs.mistral.ai/getting-started/models/models_overview/"
+
+[providers.together]
+title = "Together AI"
+group = "global"
+base_url = "https://api.together.ai/v1"
+key_env = "TOGETHER_API_KEY"
+model = "openai/gpt-oss-120b"
+payment = "зарубежная карта"
+signup = "https://api.together.ai/"
+docs = "https://docs.together.ai/docs/openai-api-compatibility"
+
+[providers.fireworks]
+title = "Fireworks AI"
+group = "global"
+base_url = "https://api.fireworks.ai/inference/v1"
+key_env = "FIREWORKS_API_KEY"
+model = "accounts/fireworks/models/llama-v3p1-8b-instruct"
+payment = "зарубежная карта"
+signup = "https://fireworks.ai/"
+docs = "https://docs.fireworks.ai/tools-sdks/openai-compatibility"
+
+[providers.xai]
+title = "xAI Grok"
+group = "global"
+base_url = "https://api.x.ai/v1"
+key_env = "XAI_API_KEY"
+model = "grok-4.3"
+model_hard = "grok-4.7"
+payment = "зарубежная карта"
+signup = "https://console.x.ai/"
+docs = "https://docs.grok.com/developers/models"
+note = "Документация делает упор на Responses API; работа chat/completions при сверке не подтверждена"
+
+# ─── Локально, без ключа и без оплаты ───────────────────────────────────────
+
+[providers.ollama]
+title = "Ollama (локально, без ключа)"
+group = "local"
+base_url = "http://localhost:11434/v1"
+model = "qwen2.5:7b-instruct"
+payment = "бесплатно, считает твой компьютер"
+signup = "https://ollama.com/download"
+docs = "https://docs.ollama.com/"
+
+[providers.lmstudio]
+title = "LM Studio (локально, без ключа)"
+group = "local"
+base_url = "http://localhost:1234/v1"
+model = "local-model"
+payment = "бесплатно, считает твой компьютер"
+signup = "https://lmstudio.ai/"
+docs = "https://lmstudio.ai/docs"
+
+# ─── Служебные ───────────────────────────────────────────────────────────────
+
+[providers.custom]
+title = "Свой адрес: любой OpenAI-совместимый API или корпоративный прокси"
+group = "service"
+base_url = ""
+key_env = "CUSTOM_LLM_API_KEY"
+key_optional = true
+model = ""
+note = "Задай LLM_BASE_URL, LLM_MODEL и, если нужен, CUSTOM_LLM_API_KEY"
+
+[providers.fake]
+title = "Fake (для тестов, без сети)"
+group = "service"
+base_url = ""
+model = "fake"
