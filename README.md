@@ -106,7 +106,7 @@ flowchart LR
 ```bash
 git clone https://github.com/yugoru/qa-serenity-trainer.git qaguru-ai-workbench
 cd qaguru-ai-workbench
-cp .env.example .env            # выберите провайдера и впишите ключ (оплата рублями - Yandex, GigaChat, ProxyAPI...)
+cp .env.example .env            # выберите провайдера и впишите ключ; оплата рублями - docs/ruble-providers.md
 make doctor                     # Docker, порты, диск, ключ и доступность модели
 make llm-check                  # модель отвечает, JSON-режим и стриминг работают
 make up                         # профиль core: магазин + knowledge
@@ -405,7 +405,7 @@ $ make doctor
 OpenAI-совместимому API; если провайдер не понимает какой-то параметр (`stream_options`,
 JSON-режим, `temperature`), инструменты сами повторяют запрос без него.
 
-**Оплата рублями** (карта РФ или СБП):
+**Оплата рублями** (карта РФ или СБП). Пошагово, со ссылками, где платить и что вписать в `.env`: [docs/ruble-providers.md](docs/ruble-providers.md).
 
 | Провайдер | `LLM_PROVIDER` | Что вписать в `.env` | Бесплатный старт |
 |---|---|---|---|
@@ -583,7 +583,7 @@ triage на фейковой модели без сети и ключей, ли�
 | `make up` падает: `port is already allocated` | порт занят другим приложением | `make doctor` покажет какой; задайте `SHOP_PORT`, `KNOWLEDGE_PORT`, ... в `.env` |
 | knowledge долго не становится healthy при первом старте | качается модель эмбеддингов `BAAI/bge-m3` (~2 ГБ) | `docker compose logs -f knowledge`; повторные старты быстрые |
 | "API-ключ для провайдера ... не задан" или "не хватает настроек" | нет ключа или другой переменной в `.env` | впишите, что названо в сообщении, `make llm-check`, затем `docker compose --profile core up -d knowledge` |
-| Не получается оплатить DeepSeek или OpenAI из России | зарубежная карта | провайдеры с оплатой рублями: `make providers`, раздел [Конфигурация и провайдеры](#конфигурация-и-провайдеры) |
+| Не получается оплатить DeepSeek или OpenAI из России | зарубежная карта | провайдеры с оплатой рублями: [docs/ruble-providers.md](docs/ruble-providers.md) |
 | GigaChat: ошибка сертификата | нет сертификата НУЦ Минцифры | [certs/README.md](certs/README.md) |
 | `make llm-check`: модели нет в списке | провайдер переименовал модель | `make llm-check LIST=1`, впишите имя в `LLM_MODEL` |
 | "Ollama недоступен" | профиль `local-llm` не поднят или нативный Ollama на другом адресе | `make up-local` или `OLLAMA_URL` в `.env` |
