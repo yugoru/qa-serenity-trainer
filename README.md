@@ -64,7 +64,7 @@ flowchart LR
         store[("SQLite + Chroma")]
     end
 
-    cloud["Облачная LLM<br>OpenAI / DeepSeek / OpenRouter"]
+    cloud["Облачная LLM<br>Yandex / GigaChat / ProxyAPI /<br>DeepSeek / OpenAI / Claude / ..."]
     otel["OTel-коллектор<br>(опционально)"]
 
     browser --> shop & ui
@@ -106,8 +106,9 @@ flowchart LR
 ```bash
 git clone https://github.com/yugoru/qa-serenity-trainer.git qaguru-ai-workbench
 cd qaguru-ai-workbench
-cp .env.example .env            # впишите ключ выбранного провайдера, например DEEPSEEK_API_KEY
+cp .env.example .env            # выберите провайдера и впишите ключ (оплата рублями - Yandex, GigaChat, ProxyAPI...)
 make doctor                     # Docker, порты, диск, ключ и доступность модели
+make llm-check                  # модель отвечает, JSON-режим и стриминг работают
 make up                         # профиль core: магазин + knowledge
 ```
 
@@ -398,15 +399,48 @@ $ make doctor
 Один `.env` в корне читают все инструменты: knowledge (через compose), triage и doctor.
 Ключи хранятся только там и не попадают в настройки, трейсы и API.
 
-| Провайдер | `LLM_PROVIDER` | Ключ | Модель по умолчанию |
+Провайдеры моделей описаны в одном реестре - [knowledge/config/providers.toml](knowledge/config/providers.toml).
+Его читают knowledge, triage, `make doctor` и `make llm-check`: чтобы добавить провайдера,
+достаточно дописать секцию в файл, код менять не нужно. Все провайдеры говорят по
+OpenAI-совместимому API; если провайдер не понимает какой-то параметр (`stream_options`,
+JSON-режим, `temperature`), инструменты сами повторяют запрос без него.
+
+**Оплата рублями** (карта РФ или СБП):
+
+| Провайдер | `LLM_PROVIDER` | Что вписать в `.env` | Бесплатный старт |
 |---|---|---|---|
-| DeepSeek | `deepseek` | `DEEPSEEK_API_KEY` | `deepseek-chat` |
-| OpenAI | `openai` | `OPENAI_API_KEY` | `gpt-4o-mini` |
-| OpenRouter | `openrouter` | `OPENROUTER_API_KEY` | `deepseek/deepseek-chat` |
-| Ollama | `ollama` | - | `qwen2.5:7b-instruct` |
-| LM Studio | `lmstudio` | - | имя загруженной модели |
-| Любой OpenAI-совместимый | `custom` + `LLM_BASE_URL` | `CUSTOM_LLM_API_KEY` | `LLM_MODEL` |
-| Заглушка для тестов и CI | `fake` | - | - |
+| Yandex AI Studio | `yandex` | `YANDEX_API_KEY`, `YANDEX_FOLDER_ID` | грант 4000 руб. на 60 дней новым пользователям |
+| GigaChat (Сбер) | `gigachat` | `GIGACHAT_AUTH_KEY`, сертификат в `certs/` ([certs/README.md](certs/README.md)) | freemium для физлиц (выдают ли новым пользователям после 1.11.2026 - не проверено) |
+| Cloud.ru Foundation Models | `cloudru` | `CLOUDRU_API_KEY` | одна модель GigaChat в каталоге помечена бесплатной |
+| ProxyAPI: GPT, Claude, DeepSeek | `proxyapi` | `PROXYAPI_API_KEY` | - |
+| AITUNNEL | `aitunnel` | `AITUNNEL_API_KEY` | - |
+| Polza.ai | `polza` | `POLZA_API_KEY` | - |
+| GPTunnel | `gptunnel` | `GPTUNNEL_API_KEY` | - |
+| VseGPT (адрес не сверен с официальной документацией) | `vsegpt` | `VSEGPT_API_KEY` | - |
+
+**Бесплатно на своем компьютере:** `ollama`, `lmstudio` - ключ не нужен, см. [Полностью офлайн с Ollama](#полностью-офлайн-с-ollama).
+
+**Зарубежные** (обычно нужна зарубежная карта): `deepseek`, `openai`, `anthropic` (Claude),
+`gemini`, `openrouter` (есть бесплатные модели `:free`), `xiaomi` (MiMo), `kimi`, `qwen`,
+`zai` (GLM, есть бесплатные модели), `minimax`, `groq` (бесплатный тариф), `mistral`,
+`together`, `fireworks`, `xai`. Имена переменных - в `.env.example`.
+
+**Свой адрес:** `custom` + `LLM_BASE_URL`, `LLM_MODEL`, при необходимости `CUSTOM_LLM_API_KEY` -
+корпоративный прокси, vLLM, LiteLLM. **Заглушка для тестов и CI:** `fake`.
+
+Справка по всем провайдерам прямо в терминале - `make providers`. После настройки
+`.env` проверьте подключение:
+
+```bash
+make llm-check            # модель из .env: ответ, JSON-режим (нужен triage), стриминг и токены (нужны knowledge)
+make llm-check LIST=1     # плюс список доступных моделей
+make llm-check ALL=1      # все провайдеры, для которых в .env есть ключ
+```
+
+Модели по умолчанию сверены с документацией провайдеров 5 декабря 2026. Провайдеры
+переименовывают модели часто: если `make llm-check` пишет, что модели нет, выберите
+другую из списка (`LIST=1`) и впишите в `LLM_MODEL`. Цена запроса в трейсах
+считается по `knowledge/config/prices.yaml`; для моделей, которых там нет, цена "неизвестна".
 
 Профили compose:
 
@@ -524,6 +558,8 @@ cd triage && uv run triage /path/to/project/build/allure-results
 | `make up-full` | `docker compose --profile full up -d --build --wait` | всё |
 | `make down` | `docker compose --profile full --profile ref down` | остановить (данные в томах) |
 | `make doctor` | `py tools\doctor.py` | проверка окружения |
+| `make llm-check` | `py tools\llm_check.py` (`--list`, `--all`, `--provider yandex`) | проверка подключения к модели |
+| `make providers` | `py tools\llm_check.py --providers` | все провайдеры: оплата, бесплатный старт, переменные |
 | `make test` | `cd tests; $env:SERENITY_URL="http://localhost:8080"; uv run pytest --alluredir=..\reports\allure-results --junitxml=..\reports\junit.xml` | эталонные тесты |
 | `make test-polygon` | `cd tests; uv run pytest -m polygon --alluredir=..\reports\polygon-results` | полигон красных тестов |
 | `make report` | `allure serve reports\allure-results` | Allure-отчёт (нужен Allure CLI) |
@@ -546,7 +582,10 @@ triage на фейковой модели без сети и ключей, ли�
 |---|---|---|
 | `make up` падает: `port is already allocated` | порт занят другим приложением | `make doctor` покажет какой; задайте `SHOP_PORT`, `KNOWLEDGE_PORT`, ... в `.env` |
 | knowledge долго не становится healthy при первом старте | качается модель эмбеддингов `BAAI/bge-m3` (~2 ГБ) | `docker compose logs -f knowledge`; повторные старты быстрые |
-| "API-ключ для провайдера ... не задан" | нет ключа в `.env` | впишите ключ, `docker compose --profile core up -d knowledge` |
+| "API-ключ для провайдера ... не задан" или "не хватает настроек" | нет ключа или другой переменной в `.env` | впишите, что названо в сообщении, `make llm-check`, затем `docker compose --profile core up -d knowledge` |
+| Не получается оплатить DeepSeek или OpenAI из России | зарубежная карта | провайдеры с оплатой рублями: `make providers`, раздел [Конфигурация и провайдеры](#конфигурация-и-провайдеры) |
+| GigaChat: ошибка сертификата | нет сертификата НУЦ Минцифры | [certs/README.md](certs/README.md) |
+| `make llm-check`: модели нет в списке | провайдер переименовал модель | `make llm-check LIST=1`, впишите имя в `LLM_MODEL` |
 | "Ollama недоступен" | профиль `local-llm` не поднят или нативный Ollama на другом адресе | `make up-local` или `OLLAMA_URL` в `.env` |
 | "Модель ... не найдена" (Ollama) | модель не скачана | `bash tools/pull-model.sh <модель>` |
 | В UI одна модель, а в `.env` другая | выбор в "Настройки LLM" сохраняется и важнее `.env` | поменяйте в UI или сбросьте сохранённые настройки: `docker compose exec knowledge rm /app/storage/settings.json && docker compose restart knowledge` |
