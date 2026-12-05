@@ -31,16 +31,22 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 OK, WARN, FAIL = "OK", "WARN", "FAIL"
 
-# Провайдеры - те же, что в knowledge и triage
-PROVIDERS = {
-    "deepseek": ("https://api.deepseek.com/v1", "DEEPSEEK_API_KEY", "deepseek-chat"),
-    "openai": ("https://api.openai.com/v1", "OPENAI_API_KEY", "gpt-4o-mini"),
-    "openrouter": ("https://openrouter.ai/api/v1", "OPENROUTER_API_KEY", "deepseek/deepseek-chat"),
-    "ollama": ("http://localhost:11434/v1", None, "qwen2.5:7b-instruct"),
-    "lmstudio": ("http://localhost:1234/v1", None, ""),
-    "custom": ("", "CUSTOM_LLM_API_KEY", ""),
-    "fake": ("", None, "fake"),
-}
+# Провайдеры - общий реестр knowledge/config/providers.toml (тот же, что у knowledge и triage)
+PROVIDERS_PY = ROOT / "knowledge" / "backend" / "app" / "core" / "providers.py"
+
+
+def load_providers():
+    """Модуль провайдеров (stdlib, Python 3.11+) или None на старом Python."""
+    if sys.version_info < (3, 11):
+        return None
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("workbench_providers", PROVIDERS_PY)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
 
 # Порт (переменная .env, по умолчанию, кто его занимает, health-путь)
 PORTS = [
@@ -87,7 +93,8 @@ def read_env() -> dict[str, str]:
             value = value.split(" #", 1)[0].strip().strip('"').strip("'")
             values[key.strip()] = value
     values.update({k: v for k, v in os.environ.items() if k in values or k.endswith(
-        ("_API_KEY", "_PORT", "_URL")) or k.startswith("LLM_")})
+        ("_API_KEY", "_AUTH_KEY", "_PORT", "_URL", "_FOLDER_ID", "_WORKSPACE_ID"))
+        or k.startswith(("LLM_", "GIGACHAT_"))})
     return values
 
 
@@ -245,30 +252,34 @@ def check_llm(report: Report, env: dict[str, str]) -> None:
         report.add(WARN, "LLM", "LLM_PROVIDER не задан",
                    "cp .env.example .env и выберите провайдера (или make up-local для Ollama)")
         return
-    if provider not in PROVIDERS:
-        report.add(FAIL, "LLM", f"неизвестный LLM_PROVIDER={provider}",
-                   f"допустимо: {', '.join(PROVIDERS)}")
+    providers = load_providers()
+    if providers is None:
+        report.add(WARN, "LLM", "проверка провайдера пропущена: нужен Python 3.11+",
+                   "uv run python tools/doctor.py")
         return
-    base_url, key_env, default_model = PROVIDERS[provider]
+    env = dict(env)
+    if provider == "ollama" and not env.get("LLM_BASE_URL"):
+        env["LLM_BASE_URL"] = f"http://localhost:{env.get('OLLAMA_PORT') or 11434}/v1"
+    try:
+        conn = providers.connect(provider, env)
+    except ValueError as err:
+        report.add(FAIL, "LLM", str(err), "справка: python tools/llm_check.py --providers")
+        return
+    name = f"LLM {provider}"
     if provider == "fake":
         report.add(OK, "LLM", "fake - детерминированная заглушка без сети")
         return
-    if provider == "ollama":
-        base_url = f"http://localhost:{env.get('OLLAMA_PORT') or 11434}/v1"
-    base_url = (env.get("LLM_BASE_URL") or base_url).rstrip("/")
-    if provider == "lmstudio" and not env.get("LLM_BASE_URL"):
-        base_url = "http://localhost:1234/v1"
-    model = env.get("LLM_MODEL") or default_model
-    key = env.get("LLM_API_KEY") or (env.get(key_env, "") if key_env else "")
-    if key_env and not key and provider != "custom":
-        report.add(FAIL, f"LLM {provider}", f"ключ {key_env} не задан",
-                   f"впишите {key_env} в .env (ключ хранится только там) или работайте "
-                   "без ключа: LLM_PROVIDER=ollama в .env и make up-local")
+    if conn.missing:
+        report.add(FAIL, name, "не хватает в .env: " + ", ".join(conn.missing),
+                   (f"где взять: {conn.provider.signup}; " if conn.provider.signup else "")
+                   + "или без ключа: LLM_PROVIDER=ollama в .env и make up-local")
         return
-    if not base_url:
-        report.add(FAIL, f"LLM {provider}", "LLM_BASE_URL не задан")
+    try:
+        headers = conn.auth_headers()
+    except ValueError as err:  # GigaChat не выдал токен
+        report.add(FAIL, name, str(err)[:200])
         return
-    headers = {"Authorization": f"Bearer {key}"} if key else {}
+    base_url, model = conn.base_url, conn.model
     code, body = http_get(f"{base_url}/models", headers, timeout=8)
     if code == 200:
         models: list[str] = []
@@ -277,23 +288,24 @@ def check_llm(report: Report, env: dict[str, str]) -> None:
         except (ValueError, AttributeError):
             pass
         has_model = not models or not model or any(
-            m == model or m.startswith(model) for m in models)
-        report.add(OK if has_model else WARN, f"LLM {provider}",
+            m == model or m.startswith(model) or m.endswith(model) for m in models)
+        report.add(OK if has_model else WARN, name,
                    f"{base_url} отвечает, модель {model or '(по умолчанию)'}"
                    + ("" if has_model else " НЕ найдена"),
-                   "" if has_model else (f"скачайте: bash tools/pull-model.sh {model}"
-                                         if provider == "ollama" else "проверьте LLM_MODEL"))
+                   "полная проверка: make llm-check" if has_model else
+                   (f"скачайте: bash tools/pull-model.sh {model}"
+                    if provider == "ollama" else "проверьте LLM_MODEL (make llm-check LIST=1)"))
     elif code in (401, 403):
-        report.add(FAIL, f"LLM {provider}", f"{base_url}: ключ отклонён ({code})",
-                   f"проверьте {key_env or 'LLM_API_KEY'} в .env")
+        report.add(FAIL, name, f"{base_url}: ключ отклонён ({code})",
+                   f"проверьте {conn.provider.key_env or 'LLM_API_KEY'} в .env")
     elif code:
-        report.add(WARN, f"LLM {provider}", f"{base_url}/models ответил {code}",
-                   "часть прокси не отдаёт /models - проверьте запросом из knowledge")
+        report.add(WARN, name, f"{base_url}/models ответил {code}",
+                   "часть провайдеров не отдаёт /models - полная проверка: make llm-check")
     else:
         hint = {"ollama": "make up-local (Ollama в Docker) или запустите нативный Ollama",
                 "lmstudio": "LM Studio -> Developer -> Start Server"}.get(
             provider, "проверьте интернет, прокси и LLM_BASE_URL")
-        report.add(FAIL, f"LLM {provider}", f"{base_url} недоступен: {body[:80]}", hint)
+        report.add(FAIL, name, f"{base_url} недоступен: {body[:80]}", hint)
 
 
 def main() -> int:

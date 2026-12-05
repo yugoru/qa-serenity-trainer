@@ -17,7 +17,7 @@ DOCS ?= product-docs
 COLLECTION ?= serenity
 export KNOWLEDGE_URL
 
-.PHONY: help up up-local up-full down ps logs doctor pull-model test test-polygon report \
+.PHONY: help up up-local up-full down ps logs doctor llm-check providers pull-model test test-polygon report \
         triage triage-compare lint-allure kb-status kb-ingest kb-eval kb-ask mcp \
         test-tools lint
 
@@ -28,6 +28,9 @@ help:
 	@echo "  make up-full       всё, включая эталонный магазин и MCP по HTTP (профиль full)"
 	@echo "  make down          остановить (данные в томах сохраняются)"
 	@echo "  make doctor        проверить Docker, порты, диск, провайдера LLM"
+	@echo "  make llm-check     проверить модель из .env: ответ, JSON-режим, стриминг, токены"
+	@echo "                     (LIST=1 - список моделей, ALL=1 - все провайдеры с ключами)"
+	@echo "  make providers     все провайдеры: оплата рублями, бесплатный старт, переменные .env"
 	@echo "  make pull-model    скачать модель в Ollama (OLLAMA_MODEL=$(OLLAMA_MODEL))"
 	@echo "Тесты и отчёты"
 	@echo "  make test          эталонные тесты tests/ против $(SHOP_URL) -> $(ALLURE_RESULTS)"
@@ -77,6 +80,13 @@ logs:
 
 doctor:
 	$(PYTHON) tools/doctor.py
+
+# Только stdlib, нужен Python 3.11+; на старом Python: uv run python tools/llm_check.py
+llm-check:
+	$(PYTHON) tools/llm_check.py $(if $(LIST),--list) $(if $(ALL),--all) $(if $(PROVIDER),--provider $(PROVIDER))
+
+providers:
+	$(PYTHON) tools/llm_check.py --providers
 
 pull-model:
 	bash tools/pull-model.sh $(OLLAMA_MODEL)
