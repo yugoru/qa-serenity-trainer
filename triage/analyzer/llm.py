@@ -22,11 +22,12 @@ from __future__ import annotations
 import json
 import re
 from dataclasses import dataclass
+from typing import Any
 
 import requests
 from pydantic import ValidationError
 
-from analyzer.config import LLMConfig
+from analyzer.config import LLMConfig, providers
 from analyzer.schema import Category, Verdict
 
 # Планка confidence, ниже которой типовая модель считается неуверенной
@@ -84,8 +85,12 @@ class LLMClient:
         max_tokens: int = 1800,
         timeout: int = 120,
         reasoning_effort: str = "",
+        connection: Any = None,
     ) -> None:
         self.reasoning_effort = reasoning_effort
+        # Подключение из реестра провайдеров: заголовки (в т.ч. токен GigaChat), TLS
+        self.connection = connection
+        self._unsupported: set[str] = set()
         self.base_url = base_url.rstrip("/")
         self.api_key = api_key
         self.model = model
@@ -96,14 +101,14 @@ class LLMClient:
 
     @classmethod
     def from_config(cls, llm: LLMConfig, prompt: str) -> LLMClient:
-        """Собрать клиента из конфига. Для облачных провайдеров ключ обязателен."""
-        if llm.provider in ("deepseek", "openai", "openrouter") and not llm.api_key:
-            env = {"deepseek": "DEEPSEEK_API_KEY", "openai": "OPENAI_API_KEY",
-                   "openrouter": "OPENROUTER_API_KEY"}[llm.provider]
+        """Собрать клиента из конфига. Не хватает ключа или настройки - понятная ошибка."""
+        connection = llm.connection
+        if connection is not None and connection.missing:
+            missing = ", ".join(connection.missing)
             raise LLMError(
-                f"Не задан ключ модели: впишите {env} (или LLM_API_KEY) в .env. "
-                "Пресеты провайдеров — в .env.example; для локальной модели "
-                "выберите LLM_PROVIDER=ollama или lmstudio."
+                f"Для провайдера {llm.provider} не хватает в .env: {missing}. "
+                "Список провайдеров и переменных - .env.example; проверка подключения - "
+                "make llm-check. Без ключа работает LLM_PROVIDER=ollama."
             )
         if not llm.base_url:
             raise LLMError("Не задан LLM_BASE_URL для провайдера custom.")
@@ -116,11 +121,40 @@ class LLMClient:
             max_tokens=llm.max_tokens,
             timeout=llm.timeout,
             reasoning_effort=llm.reasoning_effort,
+            connection=connection,
         )
 
     # --------------------------------------------------------------------- #
     # Низкий уровень: один HTTP-вызов chat/completions                      #
     # --------------------------------------------------------------------- #
+    def _headers(self) -> dict[str, str]:
+        if self.connection is None:
+            return {"Authorization": f"Bearer {self.api_key}"}
+        try:
+            return self.connection.auth_headers()
+        except ValueError as err:  # ProviderError: например, GigaChat не выдал токен
+            raise LLMError(str(err)) from err
+
+    def _post(self, payload: dict) -> requests.Response:
+        verify = True if self.connection is None else self.connection.verify
+        try:
+            return requests.post(
+                f"{self.base_url}/chat/completions",
+                headers=self._headers(),
+                json=payload,
+                timeout=self.timeout,
+                verify=verify,
+            )
+        except requests.exceptions.SSLError as err:
+            raise LLMError(
+                f"Ошибка сертификата при обращении к {self.base_url}: {err}. Для GigaChat "
+                "укажите сертификат НУЦ Минцифры в GIGACHAT_CA_BUNDLE."
+            ) from err
+        except requests.RequestException as err:
+            raise LLMError(
+                f"Сеть недоступна при обращении к {self.base_url}: {err}"
+            ) from err
+
     def _chat(self, model: str, context: str, max_tokens: int) -> tuple[str, Usage]:
         payload = {
             "model": model,
@@ -134,17 +168,19 @@ class LLMClient:
         }
         if self.reasoning_effort:
             payload["reasoning_effort"] = self.reasoning_effort
-        try:
-            resp = requests.post(
-                f"{self.base_url}/chat/completions",
-                headers={"Authorization": f"Bearer {self.api_key}"},
-                json=payload,
-                timeout=self.timeout,
-            )
-        except requests.RequestException as err:
-            raise LLMError(
-                f"Сеть недоступна при обращении к {self.base_url}: {err}"
-            ) from err
+        for name in self._unsupported:
+            if name == "max_tokens" and "max_tokens" in payload:
+                payload["max_completion_tokens"] = payload.pop("max_tokens")
+            else:
+                payload.pop(name, None)
+        for _ in range(5):  # провайдер не знает параметр -> повтор без него
+            resp = self._post(payload)
+            if resp.status_code < 400:
+                break
+            dropped = providers.drop_unsupported(payload, resp.status_code, resp.text)
+            if not dropped:
+                break
+            self._unsupported.add(dropped)
 
         if resp.status_code >= 400:
             # Частый случай — неверный id модели: подсказываем, где чинить.

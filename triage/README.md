@@ -103,9 +103,9 @@ uv run triage compare <прошлый прогон> <текущий прогон
 | `ISSUES_URL` | - | для `http` (для `serenity` - `${BASE_URL}/trainer/api/issues`) |
 | `TRAINER_TOKEN` | - | для `serenity`: токен тренажёра (`POST /trainer/token`), уходит в `X-Trainer-Token`; черновики видны на `/trainer` |
 | `JIRA_URL`, `JIRA_PROJECT`, `JIRA_USER`, `JIRA_TOKEN` | - | Jira REST API v2, задача типа Bug |
-| `LLM_PROVIDER` | `deepseek` | deepseek, openai, openrouter, ollama, lmstudio, custom, fake |
-| `LLM_MODEL`, `LLM_MODEL_HARD` | из пресета | модель и модель для `--escalate` |
-| `LLM_BASE_URL`, `LLM_API_KEY` | из пресета | переопределение адреса и ключа |
+| `LLM_PROVIDER` | `deepseek` | любой провайдер из реестра `knowledge/config/providers.toml` (общий с knowledge; справка - `make providers`) |
+| `LLM_MODEL`, `LLM_MODEL_HARD` | из реестра | модель и модель для `--escalate` |
+| `LLM_BASE_URL`, `LLM_API_KEY` | из реестра | переопределение адреса и ключа |
 | `DEEPSEEK_API_KEY`, `OPENAI_API_KEY`, `OPENROUTER_API_KEY` | - | ключи провайдеров |
 | `TRIAGE_OLLAMA_URL` | - | адрес Ollama для triage, если `LLM_BASE_URL` в `.env` указывает на адрес для контейнеров |
 | `LLM_MAX_TOKENS` | 1800 | лимит ответа на вердикт |
@@ -140,7 +140,7 @@ uv run triage /path/to/your/project/build/allure-results
 | Файл | |
 |---|---|
 | `analyzer/cli.py` | командная строка, конвейер |
-| `analyzer/config.py` | конфиг проекта и пресеты провайдеров |
+| `analyzer/config.py` | конфиг проекта; провайдеры - из общего реестра `knowledge/config/providers.toml` |
 | `analyzer/parse.py` | JUnit и Allure |
 | `analyzer/enrich.py` | код теста, setup, контракты, пакет контекста |
 | `analyzer/llm.py` | клиент OpenAI-совместимого API с валидацией и повторами |
