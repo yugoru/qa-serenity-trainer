@@ -264,8 +264,8 @@ OTEL_CAPTURE_CONTENT=0      # 1 - добавить промпты, ответы 
 
 | Переменная | По умолчанию | |
 |---|---|---|
-| `LLM_PROVIDER` | ollama | openai, deepseek, openrouter, kimi, ollama, lmstudio, custom, fake |
-| `LLM_MODEL`, `LLM_BASE_URL` | из пресета | |
+| `LLM_PROVIDER` | ollama | любой провайдер из реестра `config/providers.toml`: yandex, gigachat, cloudru, proxyapi, deepseek, openai, anthropic, ollama и др. (`make providers` в корне) |
+| `LLM_MODEL`, `LLM_BASE_URL` | из реестра | |
 | `LLM_REASONING_EFFORT` | - | none/low/medium/high для рассуждающих моделей |
 | `OPENAI_API_KEY`, `DEEPSEEK_API_KEY`, `OPENROUTER_API_KEY`, `KIMI_API_KEY`, `CUSTOM_LLM_API_KEY` | - | ключи |
 | `OLLAMA_BASE_URL`, `LMSTUDIO_BASE_URL` | localhost | адреса локальных серверов (compose задаёт сам) |

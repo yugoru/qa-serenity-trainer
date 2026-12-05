@@ -16,13 +16,14 @@ from loguru import logger
 
 from backend.app.core.constants import DEFAULT_SYSTEM_PROMPT
 from backend.app.core.errors import AppError
+from backend.app.core.providers import connect, provider_table
 from backend.app.core.settings import (
-    LLM_PRESETS,
     AppConfig,
     AppPaths,
     Secrets,
     deep_merge,
     index_fingerprint,
+    llm_env,
     load_config,
     save_user_config,
 )
@@ -94,23 +95,22 @@ class SettingsService:
     # ── справка для UI ───────────────────────────────────────────────
 
     def llm_presets_for_ui(self) -> list[dict[str, Any]]:
-        """Описание пресетов провайдеров + задан ли ключ для каждого."""
+        """Провайдеры из реестра + задан ли ключ и все ли настройки на месте."""
+        env = llm_env(self.secrets)
         result = []
-        for preset_id, preset in LLM_PRESETS.items():
-            if preset_id == "fake":
+        for row in provider_table():
+            if row["id"] == "fake":
                 continue  # служебный провайдер, в UI не показываем
-            key_set = bool(
-                preset.secret_field and getattr(self.secrets, preset.secret_field, "")
-            )
+            connection = connect(row["id"], {k: v for k, v in env.items()
+                                             if k not in ("LLM_MODEL", "LLM_BASE_URL")})
             result.append(
                 {
-                    "id": preset_id,
-                    "title": preset.title,
-                    "base_url": preset.base_url,
-                    "default_model": preset.default_model,
-                    "needs_key": preset.needs_key,
-                    "key_env_var": (preset.secret_field or "").upper() or None,
-                    "key_set": key_set,
+                    **row,
+                    "base_url": connection.base_url,
+                    "default_model": connection.model,
+                    "key_env_var": row["key_env"] or None,
+                    "key_set": bool(connection.api_key),
+                    "missing": connection.missing,
                 }
             )
         return result

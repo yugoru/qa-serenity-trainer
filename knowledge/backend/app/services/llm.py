@@ -1,8 +1,13 @@
 """LLMService — единый клиент для любого OpenAI-совместимого API.
 
-Один и тот же код работает с OpenAI, DeepSeek, Ollama, LM Studio
-и корпоративными прокси: меняются только base_url, api_key и имя модели
-(см. пресеты в core/settings.py — LLM_PRESETS).
+Один и тот же код работает с любым провайдером из реестра
+config/providers.toml (Yandex AI Studio, GigaChat, ProxyAPI, DeepSeek,
+OpenAI, Claude, Ollama...): меняются только адрес, ключ, заголовки и модель.
+
+Провайдеры поддерживают разные подмножества параметров OpenAI. Если
+провайдер ответил 400 на неизвестный ему параметр (stream_options,
+response_format, temperature...), запрос повторяется без этого параметра,
+а параметр запоминается как неподдерживаемый до конца жизни клиента.
 
 Ошибки провайдера переводятся в человеческие подсказки: пользователь
 видит не «Connection refused», а «Ollama недоступен — выполните
@@ -11,6 +16,7 @@ docker compose --profile local-llm up».
 
 from __future__ import annotations
 
+import asyncio
 import os
 from collections.abc import AsyncIterator
 from typing import Any
@@ -18,14 +24,12 @@ from typing import Any
 from loguru import logger
 
 from backend.app.core.errors import AppError
+from backend.app.core.providers import ProviderError, drop_unsupported
 from backend.app.core.settings import (
-    LLM_PRESETS,
     LLMSettings,
     Secrets,
     resolve_llm_connection,
 )
-
-USAGE_IN_STREAM = {"openai", "deepseek", "openrouter", "ollama"}
 
 
 def estimate_tokens(text: str) -> int:
@@ -33,13 +37,26 @@ def estimate_tokens(text: str) -> int:
     return max(1, len(text) // 4)
 
 
+def _error_status(exc: Exception) -> int:
+    return int(getattr(exc, "status_code", 0) or 0)
+
+
+def _error_text(exc: Exception) -> str:
+    body = getattr(exc, "body", None)
+    return f"{exc} {body}" if body else str(exc)
+
+
 class LLMService:
     """Асинхронный клиент LLM с переводом ошибок на человеческий язык."""
 
-    def __init__(self, settings: LLMSettings, secrets: Secrets):
+    def __init__(self, settings: LLMSettings, secrets: Secrets | None = None):
         self.settings = settings
-        self.base_url, self.api_key = resolve_llm_connection(settings, secrets)
+        self.connection = resolve_llm_connection(settings, secrets)
+        self.base_url = self.connection.base_url
+        self.api_key = self.connection.api_key
+        self.provider = self.connection.provider
         self._client = None
+        self._unsupported: set[str] = set()  # параметры, на которые провайдер ответил 400
 
     # ── публичный интерфейс ──────────────────────────────────────────
 
@@ -47,16 +64,8 @@ class LLMService:
         self, messages: list[dict[str, str]], **overrides: Any
     ) -> tuple[str, dict[str, int]]:
         """Получить ответ целиком. Возвращает (текст, usage)."""
-        client = self._get_client()
-        params = self._request_params(overrides)
-        try:
-            response = await client.chat.completions.create(
-                messages=messages, stream=False, **params
-            )
-        except Exception as exc:
-            raise self._translate_error(exc) from exc
-
-        text = response.choices[0].message.content or ""
+        response = await self._create(messages, stream=False, **overrides)
+        text = (response.choices[0].message.content or "") if response.choices else ""
         usage = self._extract_usage(response.usage, messages, text)
         return text, usage
 
@@ -64,25 +73,18 @@ class LLMService:
         self, messages: list[dict[str, str]], **overrides: Any
     ) -> AsyncIterator[tuple[str, Any]]:
         """Стриминг ответа. События: ("token", str), в конце ("usage", dict)."""
-        client = self._get_client()
-        params = self._request_params(overrides)
-        try:
-            # Точный usage в конце стрима (иначе токены только оцениваются);
-            # провайдеры из списка поддерживают stream_options
-            if self.settings.provider in USAGE_IN_STREAM:
-                params.setdefault("stream_options", {"include_usage": True})
-            stream = await client.chat.completions.create(
-                messages=messages, stream=True, **params
-            )
-        except Exception as exc:
-            raise self._translate_error(exc) from exc
+        # Точный usage в конце стрима; провайдеры без stream_options ответят 400,
+        # и параметр уберется автоматически (см. _create)
+        overrides.setdefault("stream_options", {"include_usage": True})
+        stream = await self._create(messages, stream=True, **overrides)
 
         collected: list[str] = []
         usage = None
         try:
             async for chunk in stream:
-                if chunk.usage is not None:  # некоторые провайдеры шлют usage в конце
+                if getattr(chunk, "usage", None) is not None:  # usage в последнем чанке
                     usage = chunk.usage
+                # Чанк с usage у части провайдеров приходит с пустым choices
                 if chunk.choices and chunk.choices[0].delta.content:
                     token = chunk.choices[0].delta.content
                     collected.append(token)
@@ -93,11 +95,36 @@ class LLMService:
         answer = "".join(collected)
         yield "usage", self._extract_usage(usage, messages, answer)
 
+    async def _create(self, messages: list[dict[str, str]], *, stream: bool, **overrides: Any):
+        client = self._get_client()
+        params = self._request_params(overrides)
+        for name in self._unsupported:
+            if name == "max_tokens" and "max_tokens" in params:
+                params["max_completion_tokens"] = params.pop("max_tokens")
+            else:
+                params.pop(name, None)
+        for _ in range(5):  # каждый повтор убирает не больше одного параметра
+            try:
+                headers = await asyncio.to_thread(self.connection.auth_headers)
+                return await client.chat.completions.create(
+                    messages=messages, stream=stream, extra_headers=headers, **params
+                )
+            except Exception as exc:
+                dropped = drop_unsupported(params, _error_status(exc), _error_text(exc))
+                if not dropped:
+                    raise self._translate_error(exc) from exc
+                logger.info("Провайдер {} не принимает {}: повторяю без него",
+                            self.provider.id, dropped)
+                self._unsupported.add(dropped)
+        raise AppError("Провайдер отклоняет запрос даже без необязательных параметров.",
+                       status_code=502)
+
     async def list_models(self) -> list[str]:
         """Список моделей провайдера (для Ollama — что уже скачано)."""
         client = self._get_client()
         try:
-            response = await client.models.list()
+            headers = await asyncio.to_thread(self.connection.auth_headers)
+            response = await client.models.list(extra_headers=headers)
         except Exception as exc:
             raise self._translate_error(exc) from exc
         return sorted(model.id for model in response.data)
@@ -106,24 +133,31 @@ class LLMService:
 
     def _get_client(self):
         if self._client is None:
-            preset = LLM_PRESETS[self.settings.provider]
-            if preset.needs_key and not self.api_key:
-                env_var = (preset.secret_field or "").upper()
+            if self.connection.missing:
+                names = ", ".join(self.connection.missing)
                 raise AppError(
-                    f"API-ключ для провайдера «{preset.title}» не задан.",
-                    hint=f"Добавьте {env_var} в файл .env (см. .env.example) "
-                         "и перезапустите приложение, либо выберите другого "
-                         "провайдера в Настройках → LLM.",
+                    f"Для провайдера «{self.provider.title}» не хватает настроек: {names}.",
+                    hint="Добавьте их в файл .env (см. .env.example) и перезапустите "
+                         "приложение, либо выберите другого провайдера в Настройках → LLM. "
+                         "Проверка подключения: make llm-check.",
                     status_code=401,
                 )
             from openai import AsyncOpenAI
 
+            http_client = None
+            if self.connection.verify is not True:
+                import httpx
+
+                http_client = httpx.AsyncClient(verify=self.connection.verify,
+                                                timeout=self.settings.timeout_seconds)
             self._client = AsyncOpenAI(
                 base_url=self.base_url,
-                # Ollama и LM Studio не проверяют ключ, но SDK требует непустую строку
+                # Авторизация уходит заголовками из реестра (extra_headers);
+                # SDK требует непустой ключ
                 api_key=self.api_key or "not-needed",
                 timeout=self.settings.timeout_seconds,
                 max_retries=self.settings.max_retries,
+                http_client=http_client,
             )
         return self._client
 
@@ -162,9 +196,11 @@ class LLMService:
         if isinstance(exc, AppError):
             return exc
 
-        provider = self.settings.provider
-        preset = LLM_PRESETS[provider]
+        provider = self.provider.id
+        preset = self.provider
         message = str(exc)
+        if isinstance(exc, ProviderError):
+            return AppError(str(exc), status_code=401)
         logger.warning("Ошибка LLM-провайдера {}: {}", provider, message)
 
         # Импортируем типы ошибок лениво — модуль не должен требовать сеть при импорте
@@ -179,7 +215,7 @@ class LLMService:
             return AppError(f"Ошибка LLM: {message}", status_code=502)
 
         if isinstance(exc, AuthenticationError):
-            env_var = (preset.secret_field or "API-ключ").upper()
+            env_var = preset.key_env or "API-ключ"
             return AppError(
                 f"Провайдер «{preset.title}» отклонил API-ключ.",
                 hint=f"Проверьте {env_var} в файле .env — ключ неверный или истёк.",

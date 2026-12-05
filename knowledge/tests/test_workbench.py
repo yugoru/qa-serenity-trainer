@@ -99,7 +99,7 @@ def test_get_chunk_endpoint(indexed):
 
 def test_env_overrides_llm_and_embeddings():
     result = env_overrides({"LLM_PROVIDER": "deepseek", "EMBEDDINGS_PROVIDER": "fake"})
-    assert result["llm"] == {"provider": "deepseek", "model": "deepseek-chat"}
+    assert result["llm"] == {"provider": "deepseek", "model": "deepseek-flash"}
     assert result["embeddings"] == {"provider": "fake"}
     assert env_overrides({"LLM_PROVIDER": "openrouter", "LLM_MODEL": "x/y"})["llm"]["model"] \
         == "x/y"

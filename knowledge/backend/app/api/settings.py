@@ -90,7 +90,7 @@ async def ollama_pull(
             "Скачивание моделей доступно только для провайдера Ollama.",
             hint="Выберите провайдера «Ollama» в Настройках → LLM и сохраните.",
         )
-    base_url, _ = resolve_llm_connection(config, container.secrets)
+    base_url = resolve_llm_connection(config, container.secrets).base_url
     # /v1 — OpenAI-совместимый слой; скачивание — в нативном API Ollama
     native_base = base_url.removesuffix("/v1")
 

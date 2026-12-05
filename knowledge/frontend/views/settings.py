@@ -41,7 +41,8 @@ tab_llm, tab_embed, tab_chunk, tab_retrieval, tab_prompt, tab_profiles, tab_dang
 with tab_llm:
     st.markdown("**Провайдер LLM** — облачный (ключ в `.env`) или локальный (без ключа).")
     llm = config["llm"]
-    provider_ids = list(presets)
+    group_order = {"ru": 0, "local": 1, "global": 2, "service": 3}
+    provider_ids = sorted(presets, key=lambda p: group_order.get(presets[p].get("group"), 9))
     provider = st.selectbox(
         "Провайдер", provider_ids,
         index=provider_ids.index(llm["provider"]) if llm["provider"] in provider_ids else 0,
@@ -49,21 +50,37 @@ with tab_llm:
     )
     preset = presets[provider]
 
-    if preset["needs_key"]:
-        if preset["key_set"]:
-            st.success(f"Ключ найден в .env ({preset['key_env_var']})")
-        else:
-            st.error(
-                f"Ключ не задан. Добавьте `{preset['key_env_var']}=...` в файл `.env` "
-                "(шаблон — `.env.example`) и перезапустите приложение."
-            )
+    info = [f"Оплата: {preset['payment']}" if preset.get("payment") else ""]
+    if preset.get("free"):
+        info.append(f"Бесплатно: {preset['free']}")
+    if preset.get("signup"):
+        info.append(f"[Где взять ключ]({preset['signup']})")
+    if preset.get("docs"):
+        info.append(f"[Документация]({preset['docs']})")
+    st.caption(" · ".join(part for part in info if part))
+    if preset.get("note"):
+        st.info(preset["note"])
+    if not preset.get("verified", True):
+        st.warning("Адрес этого провайдера не сверен с официальной документацией. "
+                   "Проверьте подключение командой `make llm-check`.")
+
+    missing = preset.get("missing") or []
+    if missing:
+        st.error(
+            "Не хватает настроек в `.env`: "
+            + ", ".join(f"`{name}`" for name in missing)
+            + ". Шаблон - `.env.example`; после правки перезапустите приложение. "
+              "Проверка подключения: `make llm-check`."
+        )
+    elif preset["needs_key"]:
+        st.success(f"Ключ найден в .env ({preset['key_env_var']})")
 
     model = st.text_input(
         "Модель",
         value=llm["model"] if provider == llm["provider"]
         else preset["default_model"],
     )
-    if provider in ("ollama", "lmstudio") and st.button("📥 Показать доступные модели"):
+    if provider == llm["provider"] and st.button("📥 Показать доступные модели"):
         result = client.llm_models()
         if result.get("error"):
             show_error(APIError(result["error"], result.get("hint", "")))

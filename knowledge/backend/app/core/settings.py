@@ -19,14 +19,14 @@ from __future__ import annotations
 import hashlib
 import json
 import os
-from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from backend.app.core.constants import DEFAULT_SYSTEM_PROMPT
+from backend.app.core.providers import Connection, connect, get_provider, read_env_file
 
 # ──────────────────────────────────────────────────────────────────────
 # Редактируемые настройки (видны и меняются в UI)
@@ -36,19 +36,25 @@ from backend.app.core.constants import DEFAULT_SYSTEM_PROMPT
 class LLMSettings(BaseModel):
     """Подключение к LLM: любой OpenAI-совместимый API.
 
-    provider выбирает пресет (адрес + имя ключа в .env), см. LLM_PRESETS.
-    base_url можно переопределить вручную для пресета «custom».
+    provider выбирает провайдера из реестра config/providers.toml (адрес,
+    имя ключа в .env, модель по умолчанию). base_url задается вручную для
+    провайдера custom или чтобы переопределить адрес из реестра.
     """
 
-    provider: Literal[
-        "openai", "deepseek", "openrouter", "kimi", "ollama", "lmstudio", "custom", "fake"
-    ] = "ollama"
+    provider: str = "ollama"
     base_url: str | None = None
     model: str = "qwen2.5:7b-instruct"
     temperature: float = Field(0.0, ge=0.0, le=2.0)
     max_tokens: int = Field(1024, ge=1, le=32000)
     timeout_seconds: float = Field(90.0, ge=1.0)
     max_retries: int = Field(2, ge=0, le=10)
+
+    @field_validator("provider")
+    @classmethod
+    def _known_provider(cls, value: str) -> str:
+        value = value.strip().lower()
+        get_provider(value)  # ProviderError (ValueError) для неизвестного
+        return value
 
 
 class EmbeddingsSettings(BaseModel):
@@ -205,105 +211,42 @@ class AppPaths(BaseSettings):
 
 
 # ──────────────────────────────────────────────────────────────────────
-# Пресеты LLM-провайдеров
+# Провайдеры LLM: реестр config/providers.toml (общий с triage и doctor)
 # ──────────────────────────────────────────────────────────────────────
 
 
-@dataclass(frozen=True)
-class LLMPreset:
-    """Готовые параметры подключения для известного провайдера."""
+def llm_env(secrets: Secrets | None = None) -> dict[str, str]:
+    """Переменные для подключения к модели: .env + окружение (окружение важнее).
 
-    title: str
-    base_url: str | None       # None = пользователь задаёт сам (custom)
-    secret_field: str | None   # имя поля в Secrets с API-ключом
-    default_model: str
-    needs_key: bool
-
-
-LLM_PRESETS: dict[str, LLMPreset] = {
-    "openai": LLMPreset(
-        title="OpenAI",
-        base_url="https://api.openai.com/v1",
-        secret_field="openai_api_key",
-        default_model="gpt-4o-mini",
-        needs_key=True,
-    ),
-    "deepseek": LLMPreset(
-        title="DeepSeek",
-        base_url="https://api.deepseek.com/v1",
-        secret_field="deepseek_api_key",
-        default_model="deepseek-chat",
-        needs_key=True,
-    ),
-    "openrouter": LLMPreset(
-        title="OpenRouter",
-        base_url="https://openrouter.ai/api/v1",
-        secret_field="openrouter_api_key",
-        default_model="deepseek/deepseek-chat",
-        needs_key=True,
-    ),
-    "kimi": LLMPreset(
-        title="Kimi (Moonshot AI)",
-        # Международный endpoint; для platform.moonshot.cn задайте
-        # base_url https://api.moonshot.cn/v1 вручную в Настройках → LLM
-        base_url="https://api.moonshot.ai/v1",
-        secret_field="kimi_api_key",
-        default_model="kimi-latest",
-        needs_key=True,
-    ),
-    "ollama": LLMPreset(
-        title="Ollama (локально, без ключа)",
-        base_url="http://localhost:11434/v1",
-        secret_field=None,
-        default_model="qwen2.5:7b-instruct",
-        needs_key=False,
-    ),
-    "lmstudio": LLMPreset(
-        title="LM Studio (локально, без ключа)",
-        base_url="http://localhost:1234/v1",
-        secret_field=None,
-        default_model="local-model",
-        needs_key=False,
-    ),
-    "custom": LLMPreset(
-        title="Custom / корпоративный прокси",
-        base_url=None,
-        secret_field="custom_llm_api_key",
-        default_model="",
-        needs_key=False,  # ключ опционален: у корпоративных прокси бывает по-разному
-    ),
-    "fake": LLMPreset(
-        title="Fake (для тестов)",
-        base_url=None,
-        secret_field=None,
-        default_model="fake",
-        needs_key=False,
-    ),
-}
-
-
-def resolve_llm_connection(config: LLMSettings, secrets: Secrets) -> tuple[str, str]:
-    """Вернуть (base_url, api_key) для текущих настроек LLM.
-
-    Порядок: явный base_url из настроек → переопределение из окружения
-    (для ollama/lmstudio в Docker) → адрес из пресета.
+    Секреты провайдеров не перечисляются в Secrets поименно: имя переменной
+    с ключом берется из реестра провайдеров (key_env), поэтому новый провайдер
+    не требует правки кода.
     """
-    preset = LLM_PRESETS[config.provider]
+    env = read_env_file(".env")
+    env.update(os.environ)
+    if secrets is not None:
+        # Ключи, переданные через Secrets (тесты, явная конфигурация)
+        for name, value in secrets.model_dump().items():
+            if value and name.endswith("_api_key"):
+                env.setdefault(name.upper(), value)
+        if secrets.ollama_base_url:
+            env.setdefault("OLLAMA_BASE_URL", secrets.ollama_base_url)
+        if secrets.lmstudio_base_url:
+            env.setdefault("LMSTUDIO_BASE_URL", secrets.lmstudio_base_url)
+    return env
 
-    base_url = config.base_url or ""
-    if not base_url and config.provider == "ollama" and secrets.ollama_base_url:
-        base_url = secrets.ollama_base_url
-    if not base_url and config.provider == "lmstudio" and secrets.lmstudio_base_url:
-        base_url = secrets.lmstudio_base_url
-    if not base_url:
-        base_url = preset.base_url or ""
 
-    api_key = ""
-    if preset.secret_field:
-        api_key = getattr(secrets, preset.secret_field, "")
+def resolve_llm_connection(config: LLMSettings, secrets: Secrets | None = None) -> Connection:
+    """Подключение для текущих настроек LLM: адрес, ключ, заголовки, модель.
 
-    return base_url, api_key
-
+    Явные base_url и model из настроек (UI или LLM_*) важнее значений из реестра.
+    """
+    env = llm_env(secrets)
+    # Выбор LLM_* уже учтен в настройках; здесь они не должны перебивать UI
+    for name in ("LLM_MODEL", "LLM_BASE_URL", "LLM_MODEL_HARD"):
+        env.pop(name, None)
+    return connect(config.provider, env, model=config.model or None,
+                   base_url=config.base_url or None)
 
 # ──────────────────────────────────────────────────────────────────────
 # Загрузка/сохранение конфигурации и «отпечаток» индекса
@@ -332,13 +275,9 @@ def env_overrides(environ: dict[str, str] | None = None) -> dict[str, Any]:
     llm: dict[str, Any] = {}
     provider = env.get("LLM_PROVIDER", "").strip().lower()
     if provider:
-        if provider not in LLM_PRESETS:
-            raise ValueError(
-                f"LLM_PROVIDER={provider}: неизвестный провайдер. "
-                f"Допустимо: {', '.join(LLM_PRESETS)}"
-            )
+        get_provider(provider)  # ValueError для неизвестного
         llm["provider"] = provider
-        llm["model"] = LLM_PRESETS[provider].default_model
+        llm["model"] = connect(provider, dict(env)).model
     if env.get("LLM_MODEL", "").strip():
         llm["model"] = env["LLM_MODEL"].strip()
     if env.get("LLM_BASE_URL", "").strip():
