@@ -116,6 +116,9 @@ services:
       - ${EVAL_DIR_HOST:-./knowledge/eval}:/data/eval:ro
       - ./knowledge/generators:/app/generators:ro
       - ./knowledge/config/prices.yaml:/app/config/prices.yaml:ro
+      - ./knowledge/config/providers.toml:/app/config/providers.toml:ro
+      # Сертификаты для провайдеров со своим УЦ (GigaChat): см. certs/README.md
+      - ./certs:/app/certs:ro
 
   knowledge-ui:
     <<: *knowledge-ui
