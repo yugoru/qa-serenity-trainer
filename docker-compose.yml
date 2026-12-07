@@ -83,9 +83,9 @@ services:
     image: qaguru-workbench/knowledge:local
     profiles: [core, local-llm, full]
     restart: unless-stopped
-    env_file:
-      - path: .env
-        required: false
+    # Короткая запись: длинную (path/required) старый Docker Compose (до 2.24) не понимает.
+    # Поэтому .env обязателен: cp .env.example .env
+    env_file: .env
     environment:
       # Выбор LLM: из .env или из окружения команды (make up-local задаёт ollama)
       LLM_PROVIDER: ${LLM_PROVIDER:-}
