@@ -190,6 +190,9 @@ uv run --no-project --with httpx python trainer/client/serenity_trainer.py token
 | Триаж прогона | `make triage ALLURE_RESULTS=reports/triage-run/allure-results` -> `triage/output/verdicts.json` (поле `incident` уже есть), см. [triage](#triage) |
 | База знаний | `knowledge ask --batch "<вопросы тренажёра>" --out answers.json` |
 | Устойчивость ассистента | `knowledge trace export <id> --format json --out trace.json` |
+| Red teaming | `knowledge trace export <id> --format json --out trace.json`, несколько трейсов в один JSON-массив |
+| Стабильность ответов | `knowledge eval <набор> --repeat 5 --json --out report.json` и поле `cause` |
+| Деградация | два отчёта `knowledge eval ... --json --out`, `make kb-eval-gate BASE=... NEW=...` |
 
 ## knowledge
 
