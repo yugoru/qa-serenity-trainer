@@ -115,6 +115,19 @@ ICONS: dict[str, str] = {
       <path d="M12 12L18 6M12 12l7 3M12 12l-4 6.5M12 12L5 8" fill="none" stroke="{VIOLET}" {_S}/>
       <circle cx="18" cy="6" r="1.6" fill="{PINK}" stroke="none"/><circle cx="19" cy="15" r="1.6" fill="{ACID_GREEN}" stroke="none"/>
       <circle cx="8" cy="18.5" r="1.6" fill="{ACID_YELLOW}" stroke="none"/><circle cx="5" cy="8" r="1.6" fill="{BLUE}" stroke="none"/>''',
+    # Вопросы для самопроверки: карточка с вопросом и галочкой
+    "quiz": f'''
+      <rect x="4" y="3.5" width="16" height="17" rx="2.5" fill="{BLUE}22" stroke="{VIOLET}" {_S}/>
+      <path d="M9.6 8.6a2.4 2.4 0 1 1 3.4 2.2c-.7.3-1 .8-1 1.5v.4" fill="none" stroke="{PINK}" {_S}/>
+      <circle cx="12" cy="15.6" r="1" fill="{PINK}" stroke="none"/>
+      <circle cx="17.6" cy="17.6" r="3.2" fill="{ACID_GREEN}" stroke="{VIOLET}" stroke-width="1.6"/>
+      <path d="M16.2 17.7l1 1 1.8-2" fill="none" stroke="{VIOLET}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>''',
+    # Практические задания: мишень со стрелой
+    "practice": f'''
+      <circle cx="11" cy="13" r="7.5" fill="{PINK}1A" stroke="{VIOLET}" {_S}/>
+      <circle cx="11" cy="13" r="4" fill="{ACID_YELLOW}55" stroke="{PINK}" {_S}/>
+      <circle cx="11" cy="13" r="1.3" fill="{VIOLET}" stroke="none"/>
+      <path d="M11 13l8-8M16 5h3v3" fill="none" stroke="{BLUE}" {_S}/>''',
     # Индекс: слои
     "index": f'''
       <path d="M12 3.5l8.5 4L12 11.5l-8.5-4z" fill="{PINK}33" stroke="{VIOLET}" {_S}/>
@@ -122,9 +135,12 @@ ICONS: dict[str, str] = {
       <path d="M3.5 16.5l8.5 4 8.5-4" fill="none" stroke="{ACID_GREEN}" {_S}/>''',
 }
 
-# Порядок пунктов бокового меню — должен совпадать со списком pages
-# в frontend/app.py: по нему CSS подставляет SVG вместо эмодзи
+# Порядок пунктов бокового меню — должен совпадать со списками страниц
+# в frontend/app.py: по нему CSS подставляет SVG вместо эмодзи.
+# NAV_ORDER - основные страницы, SELFCHECK_ORDER - раздел самопроверки
+# под отбивкой (в DOM это отдельный блок со своим заголовком).
 NAV_ORDER = ["docs", "chat", "lab", "cases", "eval", "trace", "settings"]
+SELFCHECK_ORDER = ["quiz", "practice"]
 
 
 def nav_css() -> str:
@@ -140,14 +156,29 @@ def nav_css() -> str:
         background-position: center; background-repeat: no-repeat;
         background-size: contain;
     }''']
-    for position, name in enumerate(NAV_ORDER, start=1):
+    items = '[data-testid="stSidebarNavItems"]'
+    # основные страницы - прямые li списка; раздел - li внутри блока,
+    # где первым ребёнком идёт заголовок раздела (поэтому сдвиг на 1)
+    selectors = [(f"{items} > li:nth-child({n})", name)
+                 for n, name in enumerate(NAV_ORDER, start=1)]
+    selectors += [(f"{items} > div > li:nth-child({n + 1})", name)
+                  for n, name in enumerate(SELFCHECK_ORDER, start=1)]
+    for selector, name in selectors:
         svg = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">'
                f'{ICONS[name]}</svg>')
         data_uri = "data:image/svg+xml," + quote(svg, safe="")
         rules.append(
-            f'[data-testid="stSidebarNav"] li:nth-child({position}) a::before '
-            f'{{ background-image: url("{data_uri}"); }}'
+            f'{selector} a::before {{ background-image: url("{data_uri}"); }}'
         )
+    # отбивка перед разделом самопроверки
+    rules.append(f'''
+    [data-testid="stSidebarNavItems"] > div {{
+        margin-top: 14px; padding-top: 12px; border-top: 1.5px dashed {VIOLET}55;
+    }}
+    [data-testid="stNavSectionHeader"] p {{
+        font-size: .78rem; font-weight: 800; letter-spacing: .08em;
+        text-transform: uppercase; color: {VIOLET};
+    }}''')
     return "<style>" + "\n".join(rules) + "</style>"
 
 

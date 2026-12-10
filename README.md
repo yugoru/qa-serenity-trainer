@@ -137,7 +137,7 @@ docker compose --profile core up -d --build --wait
 |---|---|
 | http://localhost:8080/trainer | задания тренажёра и прогресс |
 | http://localhost:8080/docs | Swagger магазина Serenity |
-| http://localhost:8501 | knowledge: документы, ответы, поиск, генераторы, eval, трейсы |
+| http://localhost:8501 | knowledge: документы, ответы, поиск, генераторы, eval, трейсы; в меню слева раздел **Самопроверка** |
 | http://localhost:8000/docs | REST API knowledge |
 
 При первом старте knowledge сам загружает `product-docs/` в коллекцию `serenity` и
@@ -176,6 +176,21 @@ uv run --no-project --with httpx python trainer/client/serenity_trainer.py token
 и виден на `/trainer`. Клиент запоминает токен в файле `~/.serenity-trainer.json`
 (вместо файла можно задать `SERENITY_TRAINER_TOKEN`); тот же токен нужен triage для
 черновиков багов: `TRAINER_TOKEN` в `.env`.
+
+**Самопроверка в общем UI.** В knowledge UI (http://localhost:8501) под основным меню
+есть раздел **Самопроверка**:
+
+- **Вопросы** - 13 рабочих ситуаций на проекте Serenity: ответ без опоры, вопрос-ловушка,
+  нестабильный ответ, гейт качества, разбор падений, политика использования AI и другие.
+  У каждого шага есть контекст и входные данные. После ответа разбирается каждый вариант:
+  почему он верный или нет, и что перечитать.
+- **Практика** - те же задания тренажёра, что на `/trainer`, но с разбором результата
+  человеческим языком: что засчитано, что нет и почему. Токен берётся по нику прямо там.
+  Адрес тренажёра для UI задаётся `TRAINER_URL` (в compose уже `http://shop:8080`).
+
+![Вопросы для самопроверки](knowledge/docs/screens/selfcheck-questions.png)
+
+![Практика: задания с разбором](knowledge/docs/screens/selfcheck-practice.png)
 
 **Задания** - охота на дефекты, контракт API, требования, триаж прогона, база знаний,
 устойчивость ассистента. Формат сдачи и критерии - в [trainer/docs/tasks.md](trainer/docs/tasks.md).

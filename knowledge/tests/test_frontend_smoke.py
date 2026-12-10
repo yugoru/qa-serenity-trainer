@@ -20,8 +20,9 @@ from streamlit.testing.v1 import AppTest  # noqa: E402
 
 @pytest.fixture(autouse=True)
 def dead_backend(monkeypatch):
-    """Backend гарантированно недоступен + кэш клиента сброшен."""
+    """Backend и тренажёр гарантированно недоступны + кэш клиента сброшен."""
     monkeypatch.setenv("BACKEND_URL", "http://127.0.0.1:59999")
+    monkeypatch.setenv("TRAINER_URL", "http://127.0.0.1:59998")
     import streamlit as st
 
     st.cache_resource.clear()
@@ -41,6 +42,7 @@ def test_app_shows_error_instead_of_crash():
 
 @pytest.mark.parametrize("page", [
     "docs", "chat", "lab", "generators", "evaluation", "trace", "settings",
+    "selfcheck_questions", "selfcheck_practice",
 ])
 def test_page_renders_without_backend(page):
     at = run_page(f"frontend/views/{page}.py")
@@ -49,17 +51,19 @@ def test_page_renders_without_backend(page):
 
 def test_nav_matches_pages():
     """Иконки меню идут в том же порядке, что и страницы app.py."""
-    from components.icons import NAV_ORDER
+    from components.icons import NAV_ORDER, SELFCHECK_ORDER
 
     app_source = (ROOT / "frontend" / "app.py").read_text(encoding="utf-8")
-    assert app_source.count("st.Page(") == len(NAV_ORDER)
+    main, _, section = app_source.partition("selfcheck = [")
+    assert main.count("st.Page(") == len(NAV_ORDER)
+    assert section.count("st.Page(") == len(SELFCHECK_ORDER)
 
 
 def test_all_svg_icons_are_valid_xml():
     """Data-URI в CSS требует строго валидного XML: битая иконка
     молча не отрисуется в меню. Проверяем каждую."""
-    from components.icons import ICONS, NAV_ORDER, validate_icons_xml
+    from components.icons import ICONS, NAV_ORDER, SELFCHECK_ORDER, validate_icons_xml
 
     assert validate_icons_xml() == []
     # и все иконки меню существуют в наборе
-    assert set(NAV_ORDER) <= set(ICONS)
+    assert set(NAV_ORDER + SELFCHECK_ORDER) <= set(ICONS)

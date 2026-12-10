@@ -98,13 +98,16 @@ ignore = [
 [tool.ruff.lint.isort]
 # api_client и components - локальные модули frontend (Streamlit добавляет
 # каталог frontend/ в sys.path)
-known-first-party = ["backend", "frontend", "api_client", "components", "knowledge_cli"]
+known-first-party = ["backend", "frontend", "api_client", "components", "knowledge_cli", "selfcheck"]
 
 [tool.ruff.lint.per-file-ignores]
 # Depends(...) в аргументах - официальная идиома FastAPI
 "backend/app/api/*" = ["B008"]
 # SVG-пути не переносятся по строкам
 "frontend/components/icons.py" = ["E501"]
+# Тексты вопросов и разборов - проза, строки не дробим ради лимита
+"frontend/selfcheck/questions.py" = ["E501"]
+"frontend/selfcheck/explain.py" = ["E501"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

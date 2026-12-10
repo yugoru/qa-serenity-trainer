@@ -126,6 +126,7 @@ services:
     environment:
       BACKEND_URL: http://knowledge:8000
       API_AUTH_TOKEN: ${API_AUTH_TOKEN:-}
+      TRAINER_URL: http://shop:8080
     ports:
       - "${KNOWLEDGE_UI_PORT:-8501}:8501"
     depends_on:
