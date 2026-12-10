@@ -10,6 +10,7 @@ import yaml
 from api_client import APIError
 from components.common import get_client, show_error, stale_index_banner
 from components.icons import page_header
+from knowledge_cli.compare import compare_reports
 
 page_header("eval", "Eval")
 
@@ -200,28 +201,16 @@ else:
         except APIError as exc:
             show_error(exc)
             st.stop()
-        metrics = [
-            ("Retrieval hit rate", "retrieval_hit_rate"),
-            ("Покрытие ключевых слов", "keyword_coverage_avg"),
-            ("Точность отказов", "refusal_accuracy"),
-            ("Доля пройденных", "passed_rate"),
-            ("Средняя латентность, мс", "avg_latency_ms"),
-            ("Токены prompt", "total_prompt_tokens"),
-            ("Токены completion", "total_completion_tokens"),
-            ("Стоимость, USD", "total_cost_usd"),
-        ]
-        comparison = []
-        for title, key in metrics:
-            a, b = report_a["summary"].get(key), report_b["summary"].get(key)
-            delta = None if a is None or b is None else round(b - a, 3)
-            comparison.append({"Метрика": title, "А (до)": a, "Б (после)": b,
-                               "Δ": delta})
-        st.dataframe(pd.DataFrame(comparison), use_container_width=True,
-                     hide_index=True)
-        settings_a = report_a.get("settings", {})
-        settings_b = report_b.get("settings", {})
-        changed = {k for k in settings_a if settings_a.get(k) != settings_b.get(k)}
-        if changed:
+        comparison = compare_reports(report_a, report_b)
+        st.dataframe(pd.DataFrame([
+            {"Метрика": m["title"], "А (до)": m["before"], "Б (после)": m["after"],
+             "Δ": m["delta"]} for m in comparison["metrics"]
+        ]), use_container_width=True, hide_index=True)
+        if comparison["settings_changed"]:
             st.caption("Изменённые настройки между прогонами: " + ", ".join(
-                f"{k}: {settings_a.get(k)} → {settings_b.get(k)}" for k in sorted(changed)
-            ))
+                f"{k}: {a} → {b}"
+                for k, (a, b) in comparison["settings_changed"].items()))
+        if comparison["broken"]:
+            st.error("Сломались: " + ", ".join(comparison["broken"]))
+        if comparison["fixed"]:
+            st.success("Починились: " + ", ".join(comparison["fixed"]))

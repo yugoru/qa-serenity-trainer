@@ -34,6 +34,7 @@ from loguru import logger
 from backend.app.core.constants import NOT_FOUND_PHRASE
 from backend.app.core.errors import AppError, NotFoundError
 from backend.app.models.db import Database
+from backend.app.services.chat import llm_params
 
 
 def answer_is_refusal(answer: str) -> bool:
@@ -133,15 +134,25 @@ class EvalService:
         cases: list[dict[str, Any]],
         dataset_name: str,
         collection: str | None = None,
+        repeat: int = 1,
     ) -> dict[str, Any]:
-        """Прогнать датасет и сохранить отчёт в SQLite."""
+        """Прогнать датасет и сохранить отчёт в SQLite.
+
+        repeat > 1: каждый вопрос задаётся N раз; в строке кейса появляются
+        pass_rate, число разных наборов найденных чанков и trace_id каждого
+        запуска. Кейс с pass_rate строго между 0 и 1 - нестабильный.
+        """
         config = self.get_config()
+        repeat = max(1, int(repeat))
         rows: list[dict[str, Any]] = []
 
         for case in cases:
             logger.info("Eval: {}", case["question"][:60])
-            row = await self._run_case(case, collection)
-            rows.append(row)
+            if repeat == 1:
+                rows.append(await self._run_case(case, collection))
+            else:
+                runs = [await self._run_case(case, collection) for _ in range(repeat)]
+                rows.append(self._merge_runs(runs))
 
         summary = self._summarize(rows)
         run_id = uuid.uuid4().hex
@@ -157,12 +168,42 @@ class EvalService:
                 "top_k": config.retrieval.top_k,
                 "llm_provider": config.llm.provider,
                 "llm_model": config.llm.model,
+                "temperature": config.llm.temperature,
+                "max_tokens": config.llm.max_tokens,
+                "prompt_hash": llm_params(config)["prompt_hash"],
+                "repeat": repeat,
             },
             "summary": summary,
             "rows": rows,
         }
         self.db.save_eval_run(run)
         return {**{k: v for k, v in run.items() if k != "id"}, "run_id": run_id}
+
+    @staticmethod
+    def _merge_runs(runs: list[dict[str, Any]]) -> dict[str, Any]:
+        """Одна строка кейса из N запусков: первый запуск + статистика повторов."""
+        passed = [bool(r["passed"]) for r in runs]
+        chunk_sets = {tuple(r.get("chunk_ids") or []) for r in runs}
+        merged = {k: v for k, v in runs[0].items() if k != "chunk_ids"}
+        merged.update(
+            passed=all(passed),
+            repeat=len(runs),
+            pass_rate=round(sum(passed) / len(passed), 3),
+            distinct_chunk_sets=len(chunk_sets),
+            runs=[
+                {"trace_id": r["trace_id"], "passed": bool(r["passed"]),
+                 "answer": r["answer"], "chunk_ids": r.get("chunk_ids") or []}
+                for r in runs
+            ],
+            latency_ms=round(sum(r["latency_ms"] for r in runs) / len(runs), 1),
+            prompt_tokens=sum(r.get("prompt_tokens") or 0 for r in runs),
+            completion_tokens=sum(r.get("completion_tokens") or 0 for r in runs),
+        )
+        costs = [r.get("cost_usd") for r in runs]
+        merged["cost_usd"] = (
+            None if any(c is None for c in costs) else round(sum(costs), 6)
+        )
+        return merged
 
     async def _run_case(
         self, case: dict[str, Any], collection: str | None
@@ -192,7 +233,8 @@ class EvalService:
                 "answer": f"ОШИБКА: {error_hint}", "retrieval_hit": None,
                 "keyword_coverage": None, "refused_correctly": None,
                 "latency_ms": round(latency_ms, 1),
-                "passed": False, "trace_id": trace_id, **self._trace_usage(trace_id),
+                "passed": False, "trace_id": trace_id, "chunk_ids": [],
+                **self._trace_usage(trace_id),
             }
 
         retrieved_chunks = self._trace_chunks(trace_id)
@@ -206,7 +248,7 @@ class EvalService:
                 "retrieval_hit": None, "keyword_coverage": None,
                 "refused_correctly": refused,
                 "latency_ms": round(latency_ms, 1), "passed": refused,
-                "trace_id": trace_id, **usage,
+                "trace_id": trace_id, "chunk_ids": self._trace_chunk_ids(trace_id), **usage,
             }
 
         retrieval_hit = self._keywords_in_chunks(keywords, retrieved_chunks)
@@ -218,8 +260,17 @@ class EvalService:
             "retrieval_hit": retrieval_hit, "keyword_coverage": coverage,
             "refused_correctly": None,
             "latency_ms": round(latency_ms, 1), "passed": passed,
-            "trace_id": trace_id, **usage,
+            "trace_id": trace_id, "chunk_ids": self._trace_chunk_ids(trace_id), **usage,
         }
+
+    def _trace_chunk_ids(self, trace_id: str | None) -> list[str]:
+        if not trace_id:
+            return []
+        row = self.db.get_trace(trace_id)
+        if row is None:
+            return []
+        chunks = json.loads(row["chunks_json"] or "[]")
+        return [str(c.get("chunk_id") or "") for c in chunks]
 
     def _trace_usage(self, trace_id: str | None) -> dict[str, Any]:
         """Токены и стоимость вопроса - из usage его трейса."""

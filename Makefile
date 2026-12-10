@@ -18,7 +18,7 @@ COLLECTION ?= serenity
 export KNOWLEDGE_URL
 
 .PHONY: help up up-local up-full down ps logs doctor llm-check providers pull-model test test-polygon report \
-        triage triage-compare lint-allure kb-status kb-ingest kb-eval kb-ask mcp \
+        triage triage-compare lint-allure kb-status kb-ingest kb-eval kb-eval-gate kb-ask mcp \
         test-tools lint
 
 help:
@@ -43,6 +43,7 @@ help:
 	@echo "  make kb-status     состояние backend, LLM и индекса"
 	@echo "  make kb-ingest     загрузить DOCS=$(DOCS) в коллекцию COLLECTION=$(COLLECTION)"
 	@echo "  make kb-eval       eval-набор serenity (SET=...)"
+	@echo "  make kb-eval-gate BASE=... NEW=... MAX_DROP=0.05   сравнить два отчёта, упасть при просадке"
 	@echo "  make kb-ask Q=\"...\" вопрос ассистенту"
 	@echo "  make mcp           MCP-сервер по stdio (для отладки; агенты запускают его сами)"
 	@echo "Разработка"
@@ -134,6 +135,10 @@ kb-ingest:
 
 kb-eval:
 	$(KNOWLEDGE_CLI) eval $(or $(SET),serenity)
+
+kb-eval-gate:
+	@test -n "$(BASE)" -a -n "$(NEW)" || { echo "Использование: make kb-eval-gate BASE=report-до.json NEW=report-после.json [MAX_DROP=0.05]"; exit 2; }
+	$(KNOWLEDGE_CLI) eval compare $(abspath $(BASE)) $(abspath $(NEW)) --max-drop $(or $(MAX_DROP),0.05)
 
 kb-ask:
 	@test -n "$(Q)" || { echo 'Использование: make kb-ask Q="вопрос"'; exit 2; }

@@ -24,6 +24,7 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import re
 import uuid
 from collections.abc import AsyncIterator
@@ -107,6 +108,22 @@ ANALYSIS_SYSTEM_PROMPT = """\
 """
 
 
+def llm_params(config) -> dict[str, Any]:
+    """Параметры генерации для трейса и настроек eval-прогона.
+
+    Без них нельзя объяснить, почему один и тот же вопрос дал разные ответы:
+    температура, модель и текст системного промпта (по хешу) должны быть видны.
+    """
+    prompt_hash = hashlib.sha256(config.chat.system_prompt.encode("utf-8")).hexdigest()[:12]
+    return {
+        "llm_provider": config.llm.provider,
+        "llm_model": config.llm.model,
+        "temperature": config.llm.temperature,
+        "max_tokens": config.llm.max_tokens,
+        "prompt_hash": prompt_hash,
+    }
+
+
 class ChatService:
     def __init__(
         self,
@@ -176,7 +193,8 @@ class ChatService:
         trace = self.traces.create(
             kind="compare" if compare_no_rag else "ask",
             question=question,
-            params={**retrieval, "collection": collection, "use_history": use_history},
+            params={**retrieval, "collection": collection, "use_history": use_history,
+                    **llm_params(config)},
             session_id=session_id,
         )
 

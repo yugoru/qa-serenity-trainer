@@ -35,6 +35,7 @@ async def run_eval(
         cases,
         dataset_name=dataset_name,
         collection=body.collection,
+        repeat=body.repeat,
     )
     return EvalReport(**report)
 

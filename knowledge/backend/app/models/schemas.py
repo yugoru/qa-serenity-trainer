@@ -303,6 +303,16 @@ class EvalRunRequest(BaseModel):
     cases: list[EvalCase] | None = None  # либо кейсы напрямую (загруженный файл)
     dataset_name: str | None = None  # имя для загруженного датасета
     collection: str | None = None
+    repeat: int = Field(1, ge=1, le=50)  # сколько раз задать каждый вопрос
+
+
+class EvalRunItem(BaseModel):
+    """Один запуск вопроса внутри прогона с repeat > 1."""
+
+    trace_id: str | None = None
+    passed: bool = False
+    answer: str = ""
+    chunk_ids: list[str] = Field(default_factory=list)
 
 
 class EvalRowResult(BaseModel):
@@ -318,6 +328,11 @@ class EvalRowResult(BaseModel):
     prompt_tokens: int = 0
     completion_tokens: int = 0
     cost_usd: float | None = None
+    # только при repeat > 1
+    repeat: int | None = None
+    pass_rate: float | None = None
+    distinct_chunk_sets: int | None = None
+    runs: list[EvalRunItem] | None = None
 
 
 class EvalSummary(BaseModel):

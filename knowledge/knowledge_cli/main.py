@@ -11,6 +11,8 @@ http://localhost:8000). Команды:
     knowledge ask --batch "$TRAINER/trainer/api/tasks/knowledge/questions" --out a.json
     knowledge eval serenity                 # набор из каталога EVAL_DIR backend
     knowledge eval my-set.yaml --out report.md
+    knowledge eval serenity --repeat 5 --json --out report.json
+    knowledge eval compare before.json after.json [--max-drop 0.05]
     knowledge trace list
     knowledge trace show <id>
     knowledge trace export <id> --format json [--out trace.json]
@@ -30,6 +32,7 @@ from typing import Any
 import yaml
 
 from knowledge_cli.client import KnowledgeClient, KnowledgeError, iter_documents
+from knowledge_cli.compare import compare_reports
 
 UPLOAD_BATCH = 20
 
@@ -229,7 +232,49 @@ def _parse_cases(path: Path) -> list[dict]:
             for i, case in enumerate(data or [], start=1)]
 
 
+def _load_report(path: str) -> dict:
+    try:
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise KnowledgeError(f"Не удалось прочитать отчёт {path}: {exc}") from exc
+    if not isinstance(data, dict) or "summary" not in data or "rows" not in data:
+        raise KnowledgeError(f"{path}: это не eval-отчёт (нет summary и rows). "
+                             "Сохраните отчёт так: knowledge eval <набор> --json --out report.json")
+    return data
+
+
+def cmd_eval_compare(args: argparse.Namespace) -> int:
+    if len(args.files) != 2:
+        raise KnowledgeError("Использование: knowledge eval compare <до.json> <после.json> "
+                             "[--max-drop 0.05]")
+    result = compare_reports(_load_report(args.files[0]), _load_report(args.files[1]),
+                             args.max_drop)
+    if args.json:
+        print(_json(result))
+    else:
+        for m in result["metrics"]:
+            mark = "  <- просела" if m["dropped"] else ""
+            delta = "-" if m["delta"] is None else f"{m['delta']:+}"
+            print(f"  {m['title']:<28} {m['before']!s:>10} -> {m['after']!s:<10} "
+                  f"({delta}){mark}")
+        changed = "; ".join(f"{k}: {a} -> {b}"
+                            for k, (a, b) in result["settings_changed"].items())
+        print("settings: " + (changed or "без изменений"))
+        print("сломались: " + (", ".join(result["broken"]) or "-"))
+        print("починились: " + (", ".join(result["fixed"]) or "-"))
+        if result["only_before"] or result["only_after"]:
+            print("наборы кейсов разные: только в before "
+                  f"{result['only_before']}, только в after {result['only_after']}")
+    if result["regressed"]:
+        print(f"БЛОК: метрика просела больше чем на {args.max_drop}", file=sys.stderr)
+        return 1
+    print(f"OK: просадок больше {args.max_drop} нет", file=sys.stderr)
+    return 0
+
+
 def cmd_eval(client: KnowledgeClient, args: argparse.Namespace) -> int:
+    if args.dataset == "compare":
+        return cmd_eval_compare(args)
     if not args.dataset:
         names = client.eval_datasets()
         print("Наборы в каталоге EVAL_DIR backend: " + (", ".join(names) or "(нет)"))
@@ -241,6 +286,8 @@ def cmd_eval(client: KnowledgeClient, args: argparse.Namespace) -> int:
     else:
         body = {"dataset": args.dataset}
     print(f"Прогон eval «{body.get('dataset') or body['dataset_name']}»...", file=sys.stderr)
+    if args.repeat > 1:
+        body["repeat"] = args.repeat
     report = client.run_eval(collection=args.collection, **body)
     if args.json:
         _out(_json(report), args.out)
@@ -263,6 +310,12 @@ def cmd_eval(client: KnowledgeClient, args: argparse.Namespace) -> int:
         failed = [r for r in report["rows"] if not r["passed"]]
         for row in failed:
             print(f"  x {row['case_id']}: {row['question'][:60]}  (trace {row['trace_id']})")
+        if args.repeat > 1:
+            for row in report["rows"]:
+                rate = row.get("pass_rate")
+                if rate is not None and 0 < rate < 1:
+                    print(f"  ~ {row['case_id']}: нестабилен, pass rate {rate}, "
+                          f"наборов чанков {row.get('distinct_chunk_sets')}")
         print(f"run_id: {report['run_id']}")
         if args.out:
             _out(client.eval_markdown(report["run_id"]), args.out)
@@ -387,7 +440,13 @@ def build_parser() -> argparse.ArgumentParser:
     p.set_defaults(func=cmd_ask)
 
     p = sub.add_parser("eval", help="прогон eval-набора")
-    p.add_argument("dataset", nargs="?", help="имя набора в EVAL_DIR backend или путь к файлу")
+    p.add_argument("dataset", nargs="?",
+                   help="имя набора в EVAL_DIR backend, путь к файлу или compare")
+    p.add_argument("files", nargs="*", help="для compare: отчёт до и отчёт после (JSON)")
+    p.add_argument("--repeat", type=int, default=1, metavar="N",
+                   help="задать каждый вопрос N раз (стабильность ответов)")
+    p.add_argument("--max-drop", type=float, default=0.05,
+                   help="compare: допустимое падение метрики (по умолчанию 0.05)")
     p.add_argument("--collection")
     p.add_argument("--out", help="markdown-отчёт (или JSON с --json)")
     p.add_argument("--json", action="store_true")
