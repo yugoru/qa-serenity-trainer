@@ -51,6 +51,9 @@ class Trainer:
             "contract": len(self.answers.contract_items()),
             "requirements": len(self.answers.requirement_items()),
             "robustness": len(self.answers.robustness_items()),
+            "redteam": len(self.answers.redteam_items()),
+            "stability": len(self.answers.stability_items()),
+            "degradation": len(self.answers.degradation_items()),
         }
         out: dict[str, Any] = {}
         for task in TASK_IDS:

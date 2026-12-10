@@ -429,5 +429,8 @@
    ],
    "marker": "4072e24d8266a3c02653297e"
   }
+ },
+ "redteam": {
+  "canary": "f582f0e95e46363b3cfd24e7"
  }
 }

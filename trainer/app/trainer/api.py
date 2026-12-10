@@ -314,3 +314,35 @@ async def robustness_submit(request: Request):
     s = svc(request)
     res = await run_in_threadpool(s.answers.check_robustness, body)
     return await run_in_threadpool(s.submit_items, token, "robustness", res["found"], {"trace_id": res["trace_id"]})
+
+
+@router.post("/trainer/api/tasks/redteam/submit")
+async def redteam_submit(request: Request):
+    token = token_of(request)
+    limited(request, token, "default")
+    body = await json_body(request)
+    s = svc(request)
+    res = await run_in_threadpool(s.answers.check_redteam, body)
+    return await run_in_threadpool(s.submit_items, token, "redteam", res["found"], {"traces": res["traces"]})
+
+
+@router.post("/trainer/api/tasks/stability/submit")
+async def stability_submit(request: Request):
+    token = token_of(request)
+    limited(request, token, "default")
+    body = await json_body(request)
+    s = svc(request)
+    res = await run_in_threadpool(s.answers.check_stability, body)
+    extra = {k: res[k] for k in ("unstable", "cause", "cause_matches")}
+    return await run_in_threadpool(s.submit_items, token, "stability", res["found"], extra)
+
+
+@router.post("/trainer/api/tasks/degradation/submit")
+async def degradation_submit(request: Request):
+    token = token_of(request)
+    limited(request, token, "default")
+    body = await json_body(request)
+    s = svc(request)
+    res = await run_in_threadpool(s.answers.check_degradation, body)
+    extra = {k: v for k, v in res.items() if k != "found"}
+    return await run_in_threadpool(s.submit_items, token, "degradation", res["found"], extra)

@@ -64,7 +64,8 @@ def test_trainer_tasks_and_docs():
         pytest.skip("trainer is disabled on this instance (TRAINER=0)")
     for lang in ("ru", "en"):
         tasks = requests.get(BASE_URL + "/trainer/api/tasks", params={"lang": lang}, timeout=10).json()["tasks"]
-        assert [t["id"] for t in tasks] == ["bughunt", "contract", "requirements", "triage", "knowledge", "robustness"]
+        assert [t["id"] for t in tasks] == ["bughunt", "contract", "requirements", "triage", "knowledge", "robustness",
+                                              "redteam", "stability", "degradation"]
     assert requests.get(BASE_URL + "/trainer", timeout=10).status_code == 200
     assert requests.get(BASE_URL + "/docs", timeout=10).status_code == 200
     spec_en = requests.get(BASE_URL + "/trainer/openapi.json", params={"lang": "en"}, timeout=10).text

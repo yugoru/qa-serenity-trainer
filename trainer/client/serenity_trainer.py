@@ -25,7 +25,8 @@ from pathlib import Path
 import httpx
 
 CONFIG = Path.home() / ".serenity-trainer.json"
-TASKS = ("bughunt", "contract", "requirements", "triage", "knowledge", "robustness")
+TASKS = ("bughunt", "contract", "requirements", "triage", "knowledge", "robustness", "redteam", "stability",
+         "degradation")
 
 
 def load_config() -> dict:
