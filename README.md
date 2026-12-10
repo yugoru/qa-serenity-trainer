@@ -508,6 +508,8 @@ triage на хосте ходит в тот же контейнер Ollama (по
 
 Serenity - только пример по умолчанию. Для своего проекта меняется конфиг, не код.
 
+> 📚 Для команды: [что взять из Workbench и когда](docs/textbook/artifacts-catalog.md) · [политика использования AI на примере Serenity](docs/textbook/ai-policy.md): какие документы можно в облако, какие только в Ollama.
+
 **knowledge** - свои документы:
 
 ```bash
